@@ -21,8 +21,12 @@
 
     <repositories>
         <repository>
-            <id>nerofy-releases</id>
-            <url>https://maven.nrfy.net/releases</url>
+            <id>zyneonapex-releases</id>
+            <url>https://maven.zyneonstudios.com/releases</url>
+        </repository>
+        <repository>
+            <id>zyneonapex-snapshots</id>
+            <url>https://maven.zyneonstudios.com/snapshots</url>
         </repository>
         <repository>
             <id>jitpack.io</id>
@@ -126,9 +130,9 @@
 
     <distributionManagement>
         <repository>
-            <id>nerofy-releases</id>
+            <id>zyneonapex-releases</id>
             <name>Nerofy Network Maven repository</name>
-            <url>https://maven.nrfy.net/releases</url>
+            <url>https://maven.zyneonstudios.com/releases</url>
         </repository>
     </distributionManagement>
 
