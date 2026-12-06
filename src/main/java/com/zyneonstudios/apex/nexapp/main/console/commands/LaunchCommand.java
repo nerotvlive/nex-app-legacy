@@ -3,14 +3,11 @@ package com.zyneonstudios.apex.nexapp.main.console.commands;
 import com.zyneonstudios.apex.nexapp.main.NEXApplication;
 import com.zyneonstudios.apex.nexapp.main.console.NexusConsoleCommand;
 import com.zyneonstudios.apex.nexapp.search.zyndex.local.LocalInstance;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import com.zyneonstudios.apex.nexapp.listeners.MinecraftLibrary;
 
 import java.util.Arrays;
 
 public class LaunchCommand extends NexusConsoleCommand {
-
-    private static final Logger log = LoggerFactory.getLogger(LaunchCommand.class);
 
     public LaunchCommand() {
         super("launch");
@@ -21,8 +18,9 @@ public class LaunchCommand extends NexusConsoleCommand {
     public boolean run(String[] args) {
         if(args.length>0) {
             String identifier = Arrays.toString(args).replace("[","").replace("]","").replace(", "," ");
-            if(searchInstance(identifier)!=null) {
-                NEXApplication.getInstance().getApplicationFrame().executeJavaScript("connector(\"library.start."+searchInstance(identifier).getPath()+"\");");
+            LocalInstance instance = searchInstance(identifier);
+            if(instance != null) {
+                Thread.ofPlatform().start(() -> MinecraftLibrary.start(instance.getPath()));
                 return true;
             } else {
                 NEXApplication.getLogger().err("Instance not found: "+identifier);

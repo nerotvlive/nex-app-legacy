@@ -167,9 +167,9 @@ public class MicrosoftAuthenticator {
     private static void showOverlay(boolean pleaseWait) {
         if(NEXApplication.getInstance().getApplicationFrame()!=null) {
             if(pleaseWait) {
-                NEXApplication.getInstance().getApplicationFrame().executeJavaScript("document.getElementById('login-overlay').innerText = 'Please wait...';");
+                NEXApplication.getInstance().getApplicationFrame().executeJavaScript("if(document.getElementById('login-overlay')) document.getElementById('login-overlay').innerText = 'Please wait...';");
             }
-            NEXApplication.getInstance().getApplicationFrame().executeJavaScript("document.getElementById('login-overlay').classList.add('active');");
+            NEXApplication.getInstance().getApplicationFrame().executeJavaScript("document.getElementById('login-overlay')?.classList.add('active');");
         }
     }
 }

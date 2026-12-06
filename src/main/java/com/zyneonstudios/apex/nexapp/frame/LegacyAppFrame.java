@@ -1,6 +1,6 @@
 package com.zyneonstudios.apex.nexapp.frame;
 
-import com.zyneonstudios.nexus.desktop.events.AsyncWebFrameConnectorEvent;
+import com.zyneonstudios.nexus.desktop.events.WebFrameConnectorEvent;
 import com.zyneonstudios.nexus.desktop.frame.nexus.NexusWebFrame;
 import com.zyneonstudios.nexus.desktop.frame.web.NexusWebSetup;
 import com.zyneonstudios.nexus.desktop.frame.web.WebFrame;
@@ -47,7 +47,7 @@ public class LegacyAppFrame extends NexusWebFrame implements ComponentListener, 
     private final JMenuBar menuBar = new JMenuBar();
 
     private final String homeUrl;
-    private final AsyncConnectorListener connectorListener;
+    private final AsyncConnectorListener connectorListener = new AsyncConnectorListener();
 
     /**
      * Constructs the main application frame.
@@ -67,7 +67,6 @@ public class LegacyAppFrame extends NexusWebFrame implements ComponentListener, 
         setTitlebar(NEXApplication.getInstance().getVersion(), Color.black, Color.white);
         setSize(getDefaultSize());
         setLocationRelativeTo(null);
-        connectorListener = new AsyncConnectorListener();
     }
 
     /**
@@ -106,10 +105,12 @@ public class LegacyAppFrame extends NexusWebFrame implements ComponentListener, 
         getMaximizeButton().setVisible(false);
         setMinimumSize(minSize);
         addComponentListener(this);
-        setAsyncWebFrameConnectorEvent(new AsyncWebFrameConnectorEvent(this,null) {
+        setWebFrameConnectorEvent(new WebFrameConnectorEvent(this,null) {
             @Override
-            protected void resolveMessage(String s) {
-                connectorListener.resolveMessage(s);
+            protected boolean resolveMessage(String s) {
+                // Capture this message before the desktop connector receives the next one.
+                java.util.concurrent.CompletableFuture.runAsync(() -> connectorListener.resolveMessage(s));
+                return true;
             }
         });
     }

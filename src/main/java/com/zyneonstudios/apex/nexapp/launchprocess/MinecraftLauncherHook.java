@@ -1,6 +1,7 @@
 package com.zyneonstudios.apex.nexapp.launchprocess;
 
 import com.zyneonstudios.apex.nexapp.Main;
+import com.zyneonstudios.apex.nexapp.listeners.MinecraftLibrary;
 import com.zyneonstudios.apex.nexapp.main.NEXApplication;
 import com.zyneonstudios.apex.nexapp.search.zyndex.local.LocalInstance;
 
@@ -73,7 +74,7 @@ public abstract class MinecraftLauncherHook {
         return new MinecraftLauncherHook(launcher, instance) {
             @Override
             public void run() {
-                NEXApplication.getInstance().getApplicationFrame().executeJavaScript("document.getElementById(\"launch-button\").innerHTML = \"STARTING...\";");
+                NEXApplication.getInstance().getApplicationFrame().executeJavaScript("if (document.getElementById('launch-button')) document.getElementById(\"launch-button\").innerHTML = \"STARTING...\";");
                 for(String cmd: getInstance().getPreLaunchHook()) {
                     if(cmd.startsWith("napp ")) {
                         NEXApplication.getInstance().getConsoleHandler().runCommand(cmd.replaceFirst("napp ", ""));
@@ -89,7 +90,9 @@ public abstract class MinecraftLauncherHook {
         return new MinecraftLauncherHook(launcher, instance) {
             @Override
             public void run() {
-                NEXApplication.getInstance().getApplicationFrame().executeJavaScript("document.getElementById(\"launch-button\").innerHTML = \"<i class='bi bi-check-lg'></i> RUNNING\";");
+                NEXApplication.getInstance().getApplicationFrame().executeJavaScript("if (document.getElementById('launch-button')) document.getElementById(\"launch-button\").innerHTML = \"<i class='bi bi-check-lg'></i> RUNNING\";");
+                NEXApplication.getInstance().getInstanceManager().addRunningInstance(launcher.getGameProcess(), instance.getPath());
+                MinecraftLibrary.notifyState(instance.getPath(), "running");
                 if(NEXApplication.getInstance().getLocalSettings().minimizeApp()) {
                     NEXApplication.getInstance().getApplicationFrame().minimize();
                 }
@@ -109,6 +112,7 @@ public abstract class MinecraftLauncherHook {
             @Override
             public void run() {
                 NEXApplication.getInstance().getInstanceManager().removeRunningInstance(launcher.getGameProcess());
+                MinecraftLibrary.notifyState(instance.getPath(), "ready");
                 if(NEXApplication.getInstance().getApplicationFrame().getURL().contains("page=library")) {
                     NEXApplication.getInstance().getApplicationFrame().reload();
                 }

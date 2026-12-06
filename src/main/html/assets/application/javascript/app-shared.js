@@ -214,3 +214,11 @@ function removeStringFromListInput(id,string) {
         }
     }
 }
+function minecraftRequest(action, value) {
+    const request = "minecraft." + action + (value === undefined ? "" : "." + encodeURIComponent(value));
+    if (typeof window.resolve === "function") {
+        window.resolve(request);
+    } else {
+        connector("async." + request);
+    }
+}

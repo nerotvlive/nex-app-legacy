@@ -328,3 +328,46 @@
         transform: translateX(0);
     }
 }
+#settings-minecraft { display: none; }
+#settings-minecraft.active { display: block; }
+
+#minecraft-form fieldset {
+    border: 0;
+    margin: 0;
+    padding: 0;
+}
+
+#minecraft-form label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin: 0.35rem 0.5rem;
+    padding: 0.4rem 0.65rem;
+    background: var(--background3);
+    color: var(--foreground);
+    border-radius: 0.5rem;
+}
+
+#minecraft-form input:not([type="checkbox"]), #minecraft-form textarea {
+    width: 52%;
+    padding: 0.25rem 0.5rem;
+    border-radius: 0.3rem;
+    background: var(--background2);
+    color: var(--foreground);
+    font: inherit;
+}
+
+#minecraft-form textarea { resize: vertical; }
+#minecraft-form .button, #minecraft-settings-status { margin: 0.5rem; }
+
+#minecraft-form button {
+    background: var(--accent);
+    color: var(--highlight);
+    cursor: pointer;
+    padding: 0.4rem 1rem;
+    border-radius: 0.5rem;
+    font: inherit;
+}
+
+#minecraft-form fieldset:disabled button { cursor: wait; }

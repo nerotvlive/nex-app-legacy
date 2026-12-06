@@ -182,6 +182,7 @@ function setContent(newContent,newHighlight,url) {
                 }
             }
             content = newContent;
+            if (content.id === "settings-minecraft" && !minecraftSettingsLoaded) minecraftRequest("settings");
             highlight(newHighlight);
         }
     }
@@ -291,4 +292,57 @@ function addValueToGroup(title,group,id,onclickRequest,defaultValue) {
             document.getElementById(i).querySelector(".setting-value").innerText = defaultValue;
         }
     }
+}
+let minecraftSettingsLoaded = false;
+const settingsText = document.documentElement.lang === "de" ? {
+    saved: "Gespeichert.", failed: "Minecraft-Einstellungen konnten nicht geladen oder gespeichert werden.",
+    path: "Bitte einen vorhandenen, lesbaren Instanzordner angeben.",
+    runtime: "Bitte ein Java-Installationsverzeichnis oder einen neuen Ordner für den automatischen Download angeben.",
+    memory: "Bitte mindestens 1024 MiB Arbeitsspeicher angeben.",
+    number: "Bitte eine positive ganze Zahl angeben."
+} : {
+    saved: "Saved.", failed: "Could not load or save Minecraft settings.",
+    path: "Enter an existing, readable instance folder.", runtime: "Enter a Java installation directory or a new folder for the automatic download.",
+    memory: "Enter at least 1024 MiB of memory.",
+    number: "Enter a positive whole number."
+};
+
+function renderMinecraftSettings(values) {
+    const form = document.getElementById("minecraft-form");
+    for (const [name, value] of Object.entries(values)) {
+        const input = form.elements.namedItem(name);
+        if (input.type === "checkbox") input.checked = value;
+        else input.value = Array.isArray(value) ? value.join("\n") : value;
+    }
+    minecraftSettingsLoaded = true;
+    form.querySelector("fieldset").disabled = false;
+    form.onsubmit = saveMinecraftSettings;
+    form.oninput = () => document.getElementById("minecraft-settings-status").textContent = "";
+}
+
+function saveMinecraftSettings(event) {
+    event.preventDefault();
+    const form = event.target;
+    const values = {};
+    for (const input of form.querySelectorAll("[name]")) {
+        if (input.type === "checkbox") values[input.name] = input.checked;
+        else if (input.type === "number") values[input.name] = input.valueAsNumber;
+        else if (input.tagName === "TEXTAREA") values[input.name] = input.value.split("\n").filter(line => line.trim());
+        else values[input.name] = input.value.trim();
+    }
+    form.querySelector("fieldset").disabled = true;
+    minecraftRequest("save", JSON.stringify(values));
+}
+
+function minecraftSettingsSaved(invalidField) {
+    const form = document.getElementById("minecraft-form");
+    form.querySelector("fieldset").disabled = false;
+    if (invalidField) form.elements.namedItem(invalidField)?.focus();
+    document.getElementById("minecraft-settings-status").textContent = invalidField
+        ? settingsText[invalidField.startsWith("java") ? "runtime" : invalidField] || settingsText.number : settingsText.saved;
+}
+
+function minecraftRequestFailed() {
+    document.getElementById("minecraft-settings-status").textContent = settingsText.failed;
+    document.querySelector("#minecraft-form fieldset").disabled = !minecraftSettingsLoaded;
 }

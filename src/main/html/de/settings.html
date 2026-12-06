@@ -86,6 +86,10 @@
                                     <i class='bx bx-sort-down'></i>
                                     <p>Index Optionen</p>
                                 </li>
+                                <li id="settings-minecraft-button" onclick="setContent('settings-minecraft');">
+                                    <i class="bx bx-cube"></i>
+                                    <p>Minecraft</p>
+                                </li>
                                 <li id="settings-modules-button" onclick="setContent('settings-modules'); connector('sync.settings.modules');">
                                     <i class='bx bx-extension'></i>
                                     <p>Modul Optionen</p>
@@ -214,6 +218,41 @@
                                 <div class="group template" id="general-group-template">
                                     <h4>Gruppentitel Vorlage</h4>
                                 </div>
+                            </div>
+                            <div id="settings-minecraft">
+                                <form id="minecraft-form">
+                                    <fieldset disabled>
+                                        <div class="group">
+                                            <h4>Standardwerte für Instanzen</h4>
+                                            <label>Instanzordner<input name="path" type="text" required></label>
+                                            <label>Arbeitsspeicher (MiB)<input name="memory" type="number" min="1024" max="2147483647" required></label>
+                                            <label>Vollbild<input name="fullscreen" type="checkbox"></label>
+                                            <label>Fensterbreite (px)<input name="width" type="number" min="1" max="2147483647" required></label>
+                                            <label>Fensterhöhe (px)<input name="height" type="number" min="1" max="2147483647" required></label>
+                                            <label>Launcher beim Spielstart minimieren<input name="minimize" type="checkbox"></label>
+                                        </div>
+                                        <div class="group">
+                                            <h4>Java-Laufzeitverzeichnisse</h4>
+                                            <label>Java 8<input name="java8" type="text" required></label>
+                                            <label>Java 17<input name="java17" type="text" required></label>
+                                            <label>Java 21<input name="java21" type="text" required></label>
+                                            <label>Java 25<input name="java25" type="text" required></label>
+                                        </div>
+                                        <div class="group">
+                                            <h4>Argumente (ein Argument pro Zeile)</h4>
+                                            <label>JVM-Argumente<textarea name="jvmArgs" rows="2"></textarea></label>
+                                            <label>Spielargumente<textarea name="gameArgs" rows="2"></textarea></label>
+                                        </div>
+                                        <div class="group">
+                                            <h4>NEX-Befehle (ein napp-Befehl pro Zeile)</h4>
+                                            <label>Vor dem Start<textarea name="preLaunch" rows="2"></textarea></label>
+                                            <label>Beim Spielstart<textarea name="onLaunch" rows="2"></textarea></label>
+                                            <label>Beim Beenden<textarea name="onExit" rows="2"></textarea></label>
+                                        </div>
+                                        <button class="button" type="submit">Speichern</button>
+                                    </fieldset>
+                                    <p id="minecraft-settings-status" role="status"></p>
+                                </form>
                             </div>
                             <div id="settings-global">
                                 <div class="group template" id="global-group-template">

@@ -79,6 +79,7 @@
                         <div class="library-menu">
                             <label>
                                 <select class="card title-card" id="select-game-module" onchange="onModuleChange();">
+                                    <option value="minecraft">Minecraft</option>
                                     <option id="add-module-option" value="-1">Modul auswählen...</option>
                                 </select>
                             </label>
@@ -120,6 +121,11 @@
                                     </div>
                                 </div>
                             </div>
+                            <p id="minecraft-error" role="status"></p>
+                            <div id="minecraft-empty" hidden>
+                                <p>Keine Minecraft-Instanzen im eingestellten Ordner gefunden.</p>
+                                <a href="settings.html?t=settings-minecraft">Instanzordner auswählen</a>
+                            </div>
                             <div id="library-overview">
                                 <div class="card result-card" id="result-template">
                                     <div class="flex">
@@ -147,7 +153,7 @@
                                     </div>
                                 </div>
                                 <div class="view-launch">
-                                    <a id="view-launch" class="hover-wiggle"><i class='bx bx-rocket'></i> <span>STARTEN</span></a>
+                                    <button type="button" id="view-launch" class="hover-wiggle"><i class='bx bx-rocket'></i> <span>STARTEN</span></button>
                                 </div>
                             </div>
                         </div>

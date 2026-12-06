@@ -1,28 +1,28 @@
 [![Main branch](https://img.shields.io/badge/NEX_App_(4.0)-%2300000000.svg?style=for-the-badge)](https://github.com/nerotvlive/nex-app)
-![Legacy branch (selected)](https://img.shields.io/badge/NEX_App_(Legacy/3.0)-white.svg?style=for-the-badge)
+![Legacy branch (selected)](https://img.shields.io/badge/NEX_App_(Classic/2.0)-white.svg?style=for-the-badge)
 [![Zyneon Application repository](https://img.shields.io/badge/Zyneon_Application_(Old/1.0)-%2300000000.svg?style=for-the-badge)](https://github.com/nerotvlive/zyneon-application)
 
 - - -
 
-# NEX App (Legacy)
+# NEX App (Classic)
 
 by **Zyneon Apex**, a **Zyneon Studios** division
 
-[![GPLv3 License](https://img.shields.io/badge/License-GPL%20v3-yellow.svg)](https://github.com/nerotvlive/nex-app/blob/legacy/LICENSE.md)
+[![GPLv3 License](https://img.shields.io/badge/License-GPL%20v3-yellow.svg)](https://github.com/nerotvlive/nex-app/blob/classic/LICENSE.md)
 - - -
 
 ![Logo](https://i.ibb.co/tMsCRxPB/nexapp.png)
 
-The Legacy NEX App is a Minecraft: Java Edition installer, and launcher with some modding support. It integrates CurseForge, Modrinth and our platform "NEX".
+The Classic NEX App is a Minecraft: Java Edition installer, and launcher with some modding support. It integrates CurseForge, Modrinth and our platform "NEX".
 <br><br>
 
-[![Download legacy app](https://img.shields.io/badge/Download_legacy_(this)_NEX_App-blue.svg?style=for-the-badge)](https://github.com/nerotvlive/nex-app-legacy/releases/latest)
+[![Download classic app](https://img.shields.io/badge/Download_classic_(this)_NEX_App-blue.svg?style=for-the-badge)](https://github.com/nerotvlive/nex-app-classic/releases/latest)
 [![Download new app](https://img.shields.io/badge/Download_new_NEX_App-purple.svg?style=for-the-badge)](https://github.com/nerotvlive/nex-app/releases/latest)
 
 
 - - -
 
-![App Screenshot](https://raw.githubusercontent.com/nerotvlive/nex-app-legacy/refs/heads/main/src/main/html/assets/nexus/img/app-screenshot.png)
+![App Screenshot](https://raw.githubusercontent.com/nerotvlive/nex-app-classic/refs/heads/main/src/main/html/assets/nexus/img/app-screenshot.png)
 
 ### All in one
 

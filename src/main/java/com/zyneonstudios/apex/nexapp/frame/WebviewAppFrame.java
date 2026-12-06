@@ -12,7 +12,7 @@ import java.util.concurrent.CompletableFuture;
 
 public class WebviewAppFrame implements AppFrame {
 
-    private final AsyncConnectorListener connectorListener;
+    private final AsyncConnectorListener connectorListener = new AsyncConnectorListener();
     private Webview webview;
     private String url;
 
@@ -44,7 +44,6 @@ public class WebviewAppFrame implements AppFrame {
         } catch (Exception e) {
             throw new Exception("Could not open native webview frame: "+ e);
         }
-        connectorListener = new AsyncConnectorListener();
     }
 
     private void initIcon() {

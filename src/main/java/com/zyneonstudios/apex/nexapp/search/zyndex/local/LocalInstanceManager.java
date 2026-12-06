@@ -15,7 +15,7 @@ import java.util.Objects;
 public class LocalInstanceManager {
 
     private final JsonStorage instanceStorage;
-    private HashMap<String, LocalInstance> instances = new HashMap<>();
+    private volatile HashMap<String, LocalInstance> instances = new HashMap<>();
     private final HashMap<Process, String> runningInstances = new HashMap<>();
 
     public LocalInstanceManager(JsonStorage instanceStorage) {
@@ -30,8 +30,8 @@ public class LocalInstanceManager {
      * If the instance directory does not exist, it attempts to create it.
      * If the directory is not a valid directory, it throws a RuntimeException.
      */
-    public void reload() {
-        instances = new HashMap<>();
+    public synchronized void reload() {
+        HashMap<String, LocalInstance> found = new HashMap<>();
         File instancePath = new File(NEXApplication.getInstance().getLocalSettings().getDefaultMinecraftPath());
         if(!instancePath.exists()) {
             if(!instancePath.mkdirs()) {
@@ -45,8 +45,8 @@ public class LocalInstanceManager {
                     if(instanceFile.exists()) {
                         try {
                             LocalInstance instance = new LocalInstance(instanceFile.getAbsolutePath());
-                            if (!instances.containsKey(instance.getPath())) {
-                                instances.put(instance.getPath(), instance);
+                            if (!found.containsKey(instance.getPath())) {
+                                found.put(instance.getPath(), instance);
                             }
                         } catch (Exception e) {
                             NEXApplication.getLogger().err(e.getMessage());
@@ -59,7 +59,7 @@ public class LocalInstanceManager {
         }
 
         // Sortiere die Map nach dem Instanznamen (case-insensitive) und bewahre die Reihenfolge in einer LinkedHashMap
-        instances = instances.entrySet()
+        instances = found.entrySet()
                 .stream()
                 .sorted((e1, e2) -> {
                     String n1 = e1.getValue().getInstance() != null && e1.getValue().getInstance().getName() != null
@@ -142,7 +142,7 @@ public class LocalInstanceManager {
      *                 This method checks for the uniqueness of the instance's path.
      * @return true if the instance was added successfully, false if the path already exists.
      */
-    public boolean addInstance(LocalInstance instance) {
+    public synchronized boolean addInstance(LocalInstance instance) {
         if (!instances.containsKey(instance.getPath())) {
             instances.put(instance.getPath(), instance);
             reload();
@@ -158,7 +158,7 @@ public class LocalInstanceManager {
      *             If the path exists in the manager, it will be removed.
      * @return true if the instance was removed successfully, false if the path does not exist.
      */
-    public boolean removeInstance(String path) {
+    public synchronized boolean removeInstance(String path) {
         if (instances.containsKey(path)) {
             instances.remove(path);
             reload();
@@ -177,15 +177,15 @@ public class LocalInstanceManager {
         return instanceStorage;
     }
 
-    public void addRunningInstance(Process gameProcess, String identifier) {
+    public synchronized void addRunningInstance(Process gameProcess, String identifier) {
         runningInstances.put(gameProcess, identifier);
     }
 
-    public void removeRunningInstance(Process gameProcess) {
+    public synchronized void removeRunningInstance(Process gameProcess) {
         runningInstances.remove(gameProcess);
     }
 
-    public boolean hasRunningInstance(String identifier) {
+    public synchronized boolean hasRunningInstance(String identifier) {
         return runningInstances.containsValue(identifier);
     }
 }

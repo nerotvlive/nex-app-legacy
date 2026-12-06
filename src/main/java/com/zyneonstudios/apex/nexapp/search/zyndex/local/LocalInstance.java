@@ -180,7 +180,7 @@ public class LocalInstance {
 
     public void setFullscreen(boolean fullscreen) {
         this.fullscreen = fullscreen;
-        settings.set("settings.fullscreen", true);
+        settings.set("settings.fullscreen", fullscreen);
     }
 
     public void setWidth(int width) {

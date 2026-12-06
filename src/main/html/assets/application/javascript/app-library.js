@@ -4,23 +4,17 @@ let moduleId = "shared";
 
 function initLibrary(skipConnector) {
     const urlParams = new URLSearchParams(window.location.search);
-    if(urlParams.get("moduleId")!==null||localStorage.getItem("settings.lastLibraryModule")!==null) {
-        if(urlParams.get("moduleId")!==null) {
-            moduleId = urlParams.get('moduleId');
-        } else {
-            moduleId = localStorage.getItem("settings.lastLibraryModule");
-        }
-        if(moduleId!=="-1"&&moduleId!==-1) {
-            if(skipConnector!==true) {
-                connector("sync.library.module." + moduleId);
-            }
-            if(optionExists("select-game-module",moduleId)) {
-                document.getElementById("select-game-module").value = moduleId;
-            }
-            if(urlParams.get("viewId")!==null) {
-                showView(urlParams.get("viewId"));
-            }
-        }
+    moduleId = urlParams.get("moduleId") ?? localStorage.getItem("settings.lastLibraryModule") ?? "minecraft";
+    if (moduleId === "minecraft") {
+        document.getElementById("select-game-module").value = moduleId;
+        setTitle(null, "Minecraft");
+        minecraftRequest("library");
+        return;
+    }
+    if (moduleId !== "-1") {
+        if (!skipConnector) connector("sync.library.module." + moduleId);
+        if (optionExists("select-game-module", moduleId)) document.getElementById("select-game-module").value = moduleId;
+        if (urlParams.has("viewId")) showView(urlParams.get("viewId"));
     }
     console.log("[CONNECTOR] init.library");
 }
@@ -104,7 +98,7 @@ function addGroup(title,id) {
     actionTemplate.parentNode.insertBefore(actionEntry,actionTemplate);
 }
 
-function addGroupEntry(groupId,title,id,image) {
+function addGroupEntry(groupId,title,id,image,select,launch) {
     if(document.getElementById(id)) {
         return;
     }
@@ -113,22 +107,28 @@ function addGroupEntry(groupId,title,id,image) {
 
     actionEntry.id = id;
     actionEntry.style.display = "inherit";
-    actionEntry.onclick = function () {
+    actionEntry.onclick = select || function () {
         connector("sync.button.library.menu.group."+groupId+"."+id);
+    };
+    if (launch) {
+        actionEntry.addEventListener("dblclick", launch);
+    } else {
+        actionEntry.addEventListener("dblclick", () => {
+            connector("async.java.button.launch." + id);
+            actionEntry.querySelector("p").innerText = "Starting...";
+            setTimeout(() => actionEntry.querySelector("p").innerText = title, 5000);
+        });
     }
-
-    actionEntry.addEventListener("dblclick", function() {
-        connector("async.java.button.launch."+id);
-        actionEntry.querySelector("p").innerText = "Starting...";
-        let seconds = 5;
-        const countdownInterval = setInterval(() => {
-            seconds--;
-            if (seconds <= 0) {
-                actionEntry.querySelector("p").innerText = title;
-                clearInterval(countdownInterval);
+    if (select) {
+        actionEntry.tabIndex = 0;
+        actionEntry.setAttribute("role", "button");
+        actionEntry.onkeydown = event => {
+            if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                select();
             }
-        }, 1000);
-    });
+        };
+    }
 
     if(title) {
         actionEntry.querySelector("p").innerText = title;
@@ -158,7 +158,7 @@ function addGroupEntry(groupId,title,id,image) {
 
     if(id === highlighted) {
         highlighted = "";
-        highlight(actionEntry);
+        highlight(id);
     }
 }
 
@@ -302,3 +302,99 @@ function enableLaunch() {
 addEventListener("DOMContentLoaded", () => {
     disableLaunch(); initLibrary();
 });
+const minecraftText = document.documentElement.lang === "de" ? {
+    instances: "Installierte Instanzen", ready: "Starten", starting: "Startet …", running: "Läuft",
+    failed: "Start fehlgeschlagen · Erneut versuchen", missing: "Instanz nicht gefunden",
+    login: "Mit Microsoft anmelden", signingIn: "Anmeldung läuft …",
+    loginFailed: "Anmeldung fehlgeschlagen · Erneut versuchen", error: "Bibliothek konnte nicht geladen werden."
+} : {
+    instances: "Installed instances", ready: "Launch", starting: "Starting…", running: "Running",
+    failed: "Launch failed · Retry", missing: "Instance not found",
+    login: "Sign in with Microsoft", signingIn: "Signing in…",
+    loginFailed: "Sign-in failed · Retry", error: "Could not load the library."
+};
+let minecraftEntries = new Map();
+let selectedMinecraft;
+let signedIn = false;
+let loginState = "login";
+
+function renderMinecraftLibrary(entries, authenticated) {
+    signedIn = authenticated;
+    minecraftEntries = new Map(entries.map(entry => [entry.path, entry]));
+    document.getElementById("minecraft-instances")?.remove();
+    addGroup(minecraftText.instances, "minecraft-instances");
+    for (const entry of entries) {
+        const select = () => selectMinecraft(entry);
+        addGroupEntry("minecraft-instances", entry.name, "mc-" + entry.path, entry.icon, select, () => {
+            select();
+            launchMinecraft();
+        });
+    }
+    document.getElementById("minecraft-empty").hidden = entries.length !== 0;
+    document.getElementById("library-view").style.display = entries.length ? "inherit" : "none";
+    const requested = new URLSearchParams(location.search).get("viewId");
+    const previous = minecraftEntries.get(requested || selectedMinecraft?.path || localStorage.getItem("minecraft.lastInstance"));
+    selectedMinecraft = null;
+    if (entries.length) selectMinecraft(previous || entries[0]);
+}
+
+function selectMinecraft(entry) {
+    selectedMinecraft = entry;
+    localStorage.setItem("minecraft.lastInstance", entry.path);
+    highlight("mc-" + entry.path);
+    setTitle(entry.icon, entry.name);
+    setViewImage(entry.thumbnail);
+    const detail = ["Minecraft " + entry.version, entry.loader, entry.summary].filter(Boolean);
+    document.getElementById("view-description").textContent = detail.join(" · ");
+    updateMinecraftButton();
+}
+
+function updateMinecraftButton() {
+    if (!selectedMinecraft) return;
+    let state = selectedMinecraft.state;
+    if (!signedIn && (state === "ready" || state === "failed")) state = loginState;
+    const enabled = ["ready", "failed", "login", "loginFailed"].includes(state);
+    const icon = {ready: "bx-rocket", running: "bx-check", login: "bx-log-in",
+        starting: "bx-loader-alt bx-spin", signingIn: "bx-loader-alt bx-spin"};
+    setLaunch(minecraftText[state], "bx " + (icon[state] || "bx-error"), enabled ? "active" : "");
+    const button = document.getElementById("view-launch");
+    button.disabled = !enabled;
+    button.onclick = enabled ? launchMinecraft : null;
+}
+
+function launchMinecraft() {
+    const entry = selectedMinecraft;
+    if (!entry || !["ready", "failed"].includes(entry.state)) return;
+    if (!signedIn) {
+        if (loginState === "signingIn") return;
+        loginState = "signingIn";
+        updateMinecraftButton();
+        minecraftRequest("login");
+        return;
+    }
+    minecraftLaunchState(entry.path, "starting");
+    minecraftRequest("start", entry.path);
+}
+
+function minecraftLoginFinished(success) {
+    signedIn = success;
+    loginState = success ? "login" : "loginFailed";
+    updateMinecraftButton();
+}
+
+function minecraftLaunchState(path, state) {
+    const entry = minecraftEntries.get(path);
+    if (!entry) return;
+    if (state === "login") {
+        signedIn = false;
+        loginState = "login";
+        state = "ready";
+    }
+    entry.state = state;
+    if (selectedMinecraft === entry) updateMinecraftButton();
+}
+
+function minecraftRequestFailed() {
+    document.getElementById("minecraft-error").textContent = minecraftText.error;
+    if (loginState === "signingIn") minecraftLoginFinished(false);
+}
