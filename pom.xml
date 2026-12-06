@@ -348,7 +348,7 @@
                                     <vendor>${app.vendor}</vendor>
                                     <mainJar>${project.build.finalName}.jar</mainJar>
                                     <mainClass>${app.mainClass}</mainClass>
-                                    <icon>${project.basedir}/src/main/html/favicon.ico</icon>
+                                    <icon>src/main/html/favicon.ico</icon>
                                     <type>APP_IMAGE</type>
                                 </configuration>
                             </execution>

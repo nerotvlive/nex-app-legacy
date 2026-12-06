@@ -28,8 +28,6 @@ public class WebviewAppFrame implements AppFrame {
                             .height(720)
                             .enableDeveloperTools(Main.getLogger().isDebugging())
                             .navigate(url)
-                            .borderless(true,true)
-                            .transparent(true)
                             .build();
 
                     initWindowControls();
