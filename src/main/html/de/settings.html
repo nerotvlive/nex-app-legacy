@@ -10,7 +10,7 @@
         <link rel="stylesheet" id="css-card" href="../assets/cronos/css/app-cards.css">
         <link rel="stylesheet" id="css-shared" href="../assets/application/css/app-shared.css">
         <link rel="stylesheet" id="css-page" href="../assets/application/css/app-settings.css">
-        <link href='https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css' rel='stylesheet'>
+        <link href='../assets/boxicons/boxicons.css' rel='stylesheet'>
         <script src="../assets/cronos/javascript/app-base.js"></script>
         <script src="../assets/cronos/javascript/app-menu.js"></script>
         <script src="../assets/application/javascript/app-shared.js"></script>
@@ -22,7 +22,7 @@
             <div class="flex">
                 <div class="side-menu" id="menu">
                     <div class="menu-title">
-                        <img alt="The logo of the Zyneon NEXUS App" src="../assets/application/images/logos/app/light.png">
+                        <img alt="The logo of the Zyneon NEX App" src="../assets/application/images/logos/app/light.png">
                     </div>
                     <ul>
                         <li onclick="toggleMainMenu();">
@@ -70,7 +70,7 @@
                     <a class="close-overlay button danger hover-wiggle wiggle-low" onclick="disableOverlay();">Schließen <i class='bx bx-x'></i></a>
                 </div>
                 <div class="settings">
-                    <div class="settings-menu">
+                    <div class="settings-menu" id="settings-navigation">
                         <div class="card settings-menu-card card-disabled">
                             <h3>Navigation</h3>
                             <ul>
@@ -84,7 +84,7 @@
                                 </li>
                                 <li id="settings-indexes-button" onclick="setContent('settings-indexes'); connector('sync.settings.indexes');">
                                     <i class='bx bx-sort-down'></i>
-                                    <p>Index Optionen</p>
+                                    <p>Suchquellen</p>
                                 </li>
                                 <li id="settings-minecraft-button" onclick="setContent('settings-minecraft');">
                                     <i class="bx bx-cube"></i>
@@ -92,7 +92,7 @@
                                 </li>
                                 <li id="settings-modules-button" onclick="setContent('settings-modules'); connector('sync.settings.modules');">
                                     <i class='bx bx-extension'></i>
-                                    <p>Modul Optionen</p>
+                                    <p>Moduleinstellungen</p>
                                 </li>
                             </ul>
                             <div class="settings-modules-section" id="settings-group-template">
@@ -112,15 +112,15 @@
                                     <i class='bx bxs-dashboard'></i>
                                     <p>App-Setup wiederholen</p>
                                 </li>
-                                <li onclick="connector('sync.refresh')">
+                                <li onclick="location.reload()">
                                     <i class='bx bx-refresh'></i>
                                     <p>App neu laden</p>
                                 </li>
-                                <li onclick="connector('async.sync.restart')">
+                                <li onclick="runSettingsAction('restart')">
                                     <i class='bx bx-revision'></i>
                                     <p>App neu starten</p>
                                 </li>
-                                <li onclick="connector('sync.exit')" class="danger">
+                                <li onclick="runSettingsAction('exit')" class="danger">
                                     <i class='bx bx-exit'></i>
                                     <p>App beenden</p>
                                 </li>
@@ -130,8 +130,12 @@
                     <div class="settings-content">
                         <div class="card card-disabled">
                             <h2 id="settings-title"></h2>
+                            <button type="button" class="settings-navigation-toggle" aria-controls="settings-navigation" aria-expanded="false">
+                                <i class="bx bx-menu" aria-hidden="true"></i> Navigation
+                            </button>
                         </div>
                         <div class="card settings-content-card card-disabled">
+                            <p id="preferences-status" role="status"></p>
                             <div id="settings-general">
                                 <div class="group" id="settings-general-startup">
                                     <h4>Beim Starten</h4>
@@ -166,6 +170,14 @@
                                         </h3>
                                     </div>
                                 </div>
+                                <div class="group">
+                                    <h4>Konten</h4>
+                                    <a class="settings-link" href="library.html?moduleId=minecraft&amp;accounts=1">
+                                        <i class="bx bx-user-circle" aria-hidden="true"></i>
+                                        Microsoft-Konten verwalten
+                                        <i class="bx bx-chevron-right" aria-hidden="true"></i>
+                                    </a>
+                                </div>
                                 <div class="group" id="settings-general-appearance">
                                     <h4>Erscheinungsbild</h4>
                                     <h3>
@@ -187,8 +199,8 @@
                                         <span class="select">
                                             <label>
                                                 <select id="appearance-settings-language" onchange="syncLanguage();">
-                                                    <option value="de">Deutsch (German, 80%)</option>
-                                                    <option value="en">Englisch (English)</option>
+                                                    <option value="de">Deutsch</option>
+                                                    <option value="en">English</option>
                                                 </select>
                                             </label>
                                         </span>
@@ -197,7 +209,7 @@
                                         Oberflächenskalierung
                                         <span class="slider">
                                             <label>
-                                                <input step="0.25" type="range" min="-2.5" max="2.5" value="0" onchange="connector('sync.zoomLevel.'+this.value);">
+                                                <input step="0.25" type="range" min="-2.5" max="2.5" value="0" id="desktop-scale" oninput="setAppearance('scale',this.value)">
                                             </label>
                                         </span>
                                     </h3>
@@ -215,6 +227,9 @@
                                         </span>
                                     </h3>
                                 </div>
+                                <div class="group" id="panel-preferences" style="display: none">
+                                    <h4>Seitenleiste</h4>
+                                </div>
                                 <div class="group template" id="general-group-template">
                                     <h4>Gruppentitel Vorlage</h4>
                                 </div>
@@ -224,7 +239,10 @@
                                     <fieldset disabled>
                                         <div class="group">
                                             <h4>Standardwerte für Instanzen</h4>
-                                            <label>Instanzordner<input name="path" type="text" required></label>
+                                            <div class="runtime-setting">
+                                                <label for="minecraft-path">Instanzordner</label>
+                                                <input id="minecraft-path" name="path" type="text" required spellcheck="false">
+                                            </div>
                                             <label>Arbeitsspeicher (MiB)<input name="memory" type="number" min="1024" max="2147483647" required></label>
                                             <label>Vollbild<input name="fullscreen" type="checkbox"></label>
                                             <label>Fensterbreite (px)<input name="width" type="number" min="1" max="2147483647" required></label>
@@ -233,10 +251,22 @@
                                         </div>
                                         <div class="group">
                                             <h4>Java-Laufzeitverzeichnisse</h4>
-                                            <label>Java 8<input name="java8" type="text" required></label>
-                                            <label>Java 17<input name="java17" type="text" required></label>
-                                            <label>Java 21<input name="java21" type="text" required></label>
-                                            <label>Java 25<input name="java25" type="text" required></label>
+                                            <div class="runtime-setting">
+                                                <label for="minecraft-java8">Java 8</label>
+                                                <input id="minecraft-java8" name="java8" type="text" required spellcheck="false">
+                                            </div>
+                                            <div class="runtime-setting">
+                                                <label for="minecraft-java17">Java 17</label>
+                                                <input id="minecraft-java17" name="java17" type="text" required spellcheck="false">
+                                            </div>
+                                            <div class="runtime-setting">
+                                                <label for="minecraft-java21">Java 21</label>
+                                                <input id="minecraft-java21" name="java21" type="text" required spellcheck="false">
+                                            </div>
+                                            <div class="runtime-setting">
+                                                <label for="minecraft-java25">Java 25</label>
+                                                <input id="minecraft-java25" name="java25" type="text" required spellcheck="false">
+                                            </div>
                                         </div>
                                         <div class="group">
                                             <h4>Argumente (ein Argument pro Zeile)</h4>
@@ -249,19 +279,25 @@
                                             <label>Beim Spielstart<textarea name="onLaunch" rows="2"></textarea></label>
                                             <label>Beim Beenden<textarea name="onExit" rows="2"></textarea></label>
                                         </div>
-                                        <button class="button" type="submit">Speichern</button>
-                                    </fieldset>
-                                    <p id="minecraft-settings-status" role="status"></p>
+                                        </fieldset>
+                                    <div class="settings-save">
+                                        <button type="submit" disabled>Speichern</button>
+                                        <p id="minecraft-settings-status" role="status"></p>
+                                    </div>
                                 </form>
                             </div>
                             <div id="settings-global">
+                                <div class="group" id="desktop-preferences">
+                                    <h4>Anwendung</h4>
+                                </div>
                                 <div class="group template" id="global-group-template">
                                     <h4>Gruppentitel Vorlage</h4>
                                 </div>
                             </div>
                             <div id="settings-indexes">
                                 <div class="group" id="indexes-group-default">
-                                    <h4>Standardindex</h4>
+                                    <h4>Quellen der Modpacksuche</h4>
+                                    <p id="sources-status" role="status"></p>
                                 </div>
                                 <div class="group template" id="indexes-group-template">
                                     <h4>Gruppentitel Vorlage</h4>
@@ -280,7 +316,7 @@
                             </div>
                             <div id="settings-about">
                                 <div class="group">
-                                    <h4>NEXUS App von Zyneon Studios</h4>
+                                    <h4>NEX App von Zyneon Studios</h4>
                                     <h3>Version <span class="text" id="settings-global-application-version">${application.version}${nexus.version}</span></h3>
                                     <h3>Autor(en) <span class="text">Zyneon Nexus</span></h3>
                                     <h3>Vertreiber <span class="text">Zyneon Studios</span></h3>
@@ -413,7 +449,7 @@
                             </div>
                             <!--TODO: Add other setting pages-->
                             <div id="settings-custom">
-                                <iframe id="settings-custom-iframe" src=""></iframe>
+                                <iframe id="settings-custom-iframe"></iframe>
                             </div>
                         </div>
                     </div>

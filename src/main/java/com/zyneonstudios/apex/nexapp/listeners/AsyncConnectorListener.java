@@ -18,10 +18,7 @@ import com.zyneonstudios.apex.nexapp.search.zyndex.local.LocalInstanceContent;
 import com.zyneonstudios.apex.nexapp.utilities.*;
 import com.zyneonstudios.nexus.instance.ReadableZynstance;
 import com.zyneonstudios.nexus.instance.Zynstance;
-import com.zyneonstudios.nexus.instance.ZynstanceBuilder;
 import com.zyneonstudios.nexus.utilities.file.FileActions;
-import com.zyneonstudios.verget.Verget;
-import com.zyneonstudios.verget.minecraft.MinecraftVerget;
 import jnafilechooser.api.JnaFileChooser;
 import net.querz.nbt.io.NBTUtil;
 import net.querz.nbt.io.NamedTag;
@@ -432,7 +429,7 @@ public class AsyncConnectorListener {
                                     NEXApplication.getInstance().getApplicationFrame().executeJavaScript("document.querySelector('.instance-default-path').querySelector('.right').querySelector('.d-none').classList.remove('d-none');");
                                 }
                             } else if (path != null) {
-                                NEXApplication.getLogger().err("[NEXUS] The selected path is not a directory: " + path.getAbsolutePath());
+                                NEXApplication.getLogger().err("[NEX] The selected path is not a directory: " + path.getAbsolutePath());
                             }
                         }
                     }, "JnaFileChooser-InstancePath-Thread").start();
@@ -474,7 +471,7 @@ public class AsyncConnectorListener {
                                 resolveMessage("settings.init.java");
 
                             } else if (path != null) {
-                                NEXApplication.getLogger().err("[NEXUS] The selected path is not a directory: " + path.getAbsolutePath());
+                                NEXApplication.getLogger().err("[NEX] The selected path is not a directory: " + path.getAbsolutePath());
                             }
                         }
                     }, "JnaFileChooser-Thread").start();
@@ -665,61 +662,26 @@ public class AsyncConnectorListener {
                     String[] query = s.split("\\.",2);
                     String type = query[0];
                     String ver = query[1];
-                    ArrayList<String> versions = new ArrayList<>();
-                    switch (type) {
-                        case "fabric" -> versions.addAll(Verget.getFabricVersions(true, ver));
-                        case "forge" -> versions.addAll(Verget.getForgeVersions(ver));
-                        case "neoforge" -> versions.addAll(Verget.getNeoForgeVersions(ver));
-                        case "quilt" -> versions.addAll(Verget.getQuiltVersions(ver));
-                    }
+                    var versions = MinecraftInstanceCreator.versions(type, ver);
                     String option = "<option value='%ver%'>%ver%</option>";
                     for(String v:versions) {
                         NEXApplication.getInstance().getApplicationFrame().executeJavaScript("document.getElementById('creator-ml-versions').innerHTML += \""+option.replace("%ver%",v)+"\";","if(document.getElementById('creator-ml-versions').classList.contains('d-none')) { document.getElementById('creator-ml-versions').classList.remove('d-none'); }");
                     }
                 } else if(s.startsWith("init.")) {
                     s = s.replace("init.","");
-                    ArrayList<String> versions = new ArrayList<>();
-                    switch (s) {
-                        case "experimental" -> versions.addAll(Verget.getMinecraftVersions(MinecraftVerget.Filter.EXPERIMENTAL));
-                        case "fabric" -> versions.addAll(Verget.getFabricGameVersions(true));
-                        case "forge", "neoforge" -> versions.addAll(Verget.getForgeGameVersions());
-                        case "quilt" -> versions.addAll(Verget.getQuiltGameVersions(true));
-                        default -> versions.addAll(Verget.getMinecraftVersions(MinecraftVerget.Filter.RELEASES));
-                    }
+                    var versions = MinecraftInstanceCreator.versions(s, "");
                     String option = "<option value='%ver%'>%ver%</option>";
                     for(String v:versions) {
                         NEXApplication.getInstance().getApplicationFrame().executeJavaScript("document.getElementById('creator-mc-versions').innerHTML += \""+option.replace("%ver%",v)+"\";");
                     }
-                    resolveMessage("library.creator.init.version."+s+"."+versions.getFirst());
+                    if (!versions.isEmpty()) resolveMessage("library.creator.init.version."+s+"."+versions.getFirst());
                 } else if(s.startsWith("create.")) {
                     String[] args = s.replace("create.","").split("\\.",4);
                     String crversion = URLDecoder.decode(args[0], StandardCharsets.UTF_8).replace("#DOT%",".");
                     String crtype = URLDecoder.decode(args[1], StandardCharsets.UTF_8).replace("#DOT%",".");
                     String crmlversion = URLDecoder.decode(args[2], StandardCharsets.UTF_8).replace("#DOT%",".");
                     String crname = URLDecoder.decode(args[3], StandardCharsets.UTF_8).replace("#DOT%",".");
-                    String crid = crname.toLowerCase().replaceAll("[^0-9a-z\\-_]","");
-
-                    File installDir = ZyndexIntegration.getInstallDir(new File(NEXApplication.getInstance().getLocalSettings().getDefaultMinecraftPath()),crid);
-                    ZynstanceBuilder builder = new ZynstanceBuilder(installDir+"/zyneonInstance.json");
-                    builder.setMinecraftVersion(crversion);
-                    builder.setSummary("This is an instance created by you!");
-                    builder.setId(crid);
-                    builder.setName(crname);
-                    String authorName = "Anonymous";
-                    if(MicrosoftAuthenticator.isLoggedIn()) {
-                        ArrayList<String> author = new ArrayList<>();
-                        author.add(MicrosoftAuthenticator.getUsername());
-                        builder.setAuthors(author);
-                        authorName = MicrosoftAuthenticator.getUsername();
-                    }
-                    builder.setDescription("\n ## Welcome to your new instance!\n\nYou created this instance as **%author%** under the name **%name%**! Now you are free to **customize** your instance! **Manage mods, resource packs, shaders, worlds, and much more** - write your description and, if you like, **share it with your friends**! \n\n\n ## Manage resources\n\nUse the **tabs above** to **browse** installed resources and find and install new resources compatible with your instance, such as **mods, maps, resource packs, or shaders**. The resource manager also helps you to **update, deactivate, or delete** already installed resources. \n \n ## Settings \n \n In the top right, you will find the button with the gear icon. There you can change your instance settings. Things you can adjust there include: the Java version, the Java runtime and environment variables, the amount of RAM that should be available for your instance, and your personalization options such as the instance name, the description, summary, version, modloader, Minecraft version, images, and much more. You can also delete your instance in the settings. \n\n ## That's it! \n\n Now, we'll let you discover the rest yourself. Feel free to click around the program and get into the groove of creating and managing your own instances with the NEX App—or discover instances from other people via Discover!".replace("%author%",authorName).replace("%name%",crname));
-                    switch (crtype) {
-                        case "fabric" -> builder.setFabricVersion(crmlversion);
-                        case "forge" -> builder.setForgeVersion(crmlversion);
-                        case "neoforge" -> builder.setNeoForgeVersion(crmlversion);
-                        case "quilt" -> builder.setQuiltVersion(crmlversion);
-                    }
-                    builder.create();
+                    new MinecraftInstanceCreator(crname, crtype, crversion, crmlversion).create();
                     NEXApplication.getInstance().getApplicationFrame().reload();
                 }
             } else if(s.startsWith("showInstance.")) {
@@ -799,11 +761,26 @@ public class AsyncConnectorListener {
     private void resolveMinecraft(String request) {
         var app = NEXApplication.getInstance();
         try {
-            if (request.equals("library")) {
+            if (request.startsWith("request.")) {
+                DesktopRequests.handle(app, URLDecoder.decode(request.substring(8), StandardCharsets.UTF_8));
+            } else if (request.equals("library")) {
                 MinecraftLibrary.list();
             } else if (request.equals("login")) {
                 if (!MicrosoftAuthenticator.isLoggedIn()) MicrosoftAuthenticator.startLogin(true);
-                app.getApplicationFrame().executeJavaScript("window.minecraftLoginFinished?.(" + MicrosoftAuthenticator.isLoggedIn() + ");");
+                app.getApplicationFrame().executeJavaScript("window.minecraftLoginFinished?.(" + MicrosoftAuthenticator.isLoggedIn()
+                        + "," + app.getFastGson().toJson(MicrosoftAuthenticator.getUsername()) + ");");
+            } else if (request.startsWith("versions.") || request.startsWith("create.")) {
+                int separator = request.indexOf('.');
+                String json = URLDecoder.decode(request.substring(separator + 1), StandardCharsets.UTF_8);
+                var creator = app.getFastGson().fromJson(json, MinecraftInstanceCreator.class);
+                if (request.startsWith("versions.")) {
+                    var versions = MinecraftInstanceCreator.versions(creator.loader(), creator.minecraft());
+                    app.getApplicationFrame().executeJavaScript("window.minecraftVersions?.(" + app.getFastGson().toJson(creator.loader())
+                            + "," + app.getFastGson().toJson(creator.minecraft()) + "," + app.getFastGson().toJson(versions) + ");");
+                } else {
+                    String path = creator.create();
+                    app.getApplicationFrame().executeJavaScript("window.minecraftCreated?.(" + app.getFastGson().toJson(path) + ");");
+                }
             } else if (request.startsWith("start.")) {
                 MinecraftLibrary.start(URLDecoder.decode(request.substring(6), StandardCharsets.UTF_8));
             } else if (request.equals("settings")) {
@@ -813,7 +790,8 @@ public class AsyncConnectorListener {
             }
         } catch (Exception e) {
             NEXApplication.getLogger().err("Minecraft connector failed: " + e.getMessage());
-            app.getApplicationFrame().executeJavaScript("window.minecraftRequestFailed?.();");
+            app.getApplicationFrame().executeJavaScript("window.minecraftRequestFailed?.("
+                    + app.getFastGson().toJson(request.split("\\.", 2)[0]) + ");");
         }
     }
 

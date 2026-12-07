@@ -5,8 +5,11 @@ let moduleId = "shared";
 function initLibrary(skipConnector) {
     const urlParams = new URLSearchParams(window.location.search);
     moduleId = urlParams.get("moduleId") ?? localStorage.getItem("settings.lastLibraryModule") ?? "minecraft";
+    if (!urlParams.has("moduleId") && !optionExists("select-game-module", moduleId)) moduleId = "minecraft";
+    document.getElementById("select-game-module").value = moduleId;
+    document.querySelector(".library").classList.toggle("minecraft-library", moduleId === "minecraft");
+    document.getElementById("minecraft-actions").hidden = moduleId !== "minecraft";
     if (moduleId === "minecraft") {
-        document.getElementById("select-game-module").value = moduleId;
         setTitle(null, "Minecraft");
         minecraftRequest("library");
         return;
@@ -300,15 +303,25 @@ function enableLaunch() {
 }
 
 addEventListener("DOMContentLoaded", () => {
+    document.getElementById("minecraft-creator").addEventListener("cancel", event => {
+        if (document.querySelector("#minecraft-create-form fieldset").disabled) event.preventDefault();
+    });
     disableLaunch(); initLibrary();
+    if (new URLSearchParams(location.search).has("accounts")) showMinecraftAccounts();
 });
 const minecraftText = document.documentElement.lang === "de" ? {
-    instances: "Installierte Instanzen", ready: "Starten", starting: "Startet …", running: "Läuft",
+    account: "nicht angemeldet", creating: "Instanz wird erstellt …",
+    createFailed: "Instanz konnte nicht erstellt werden. Prüfe die Versionen und den Instanzordner.",
+    manualVersion: "Keine Versionsvorschläge verfügbar. Du kannst die Version eingeben.",
+    instances: "Installierte Instanzen", ready: "Starten", starting: "Startet …", running: "Erneut starten",
     failed: "Start fehlgeschlagen · Erneut versuchen", missing: "Instanz nicht gefunden",
     login: "Mit Microsoft anmelden", signingIn: "Anmeldung läuft …",
     loginFailed: "Anmeldung fehlgeschlagen · Erneut versuchen", error: "Bibliothek konnte nicht geladen werden."
 } : {
-    instances: "Installed instances", ready: "Launch", starting: "Starting…", running: "Running",
+    account: "Not signed in", creating: "Creating instance…",
+    createFailed: "Could not create the instance. Check the versions and the instance folder.",
+    manualVersion: "No version suggestions available. You can enter the version manually.",
+    instances: "Installed instances", ready: "Launch", starting: "Starting…", running: "Launch again",
     failed: "Launch failed · Retry", missing: "Instance not found",
     login: "Sign in with Microsoft", signingIn: "Signing in…",
     loginFailed: "Sign-in failed · Retry", error: "Could not load the library."
@@ -318,27 +331,30 @@ let selectedMinecraft;
 let signedIn = false;
 let loginState = "login";
 
-function renderMinecraftLibrary(entries, authenticated) {
+let accountName;
+let createdPath;
+
+function renderMinecraftLibrary(entries, authenticated, username) {
     signedIn = authenticated;
+    accountName = username;
+    updateMinecraftAccount();
+    document.getElementById("overview-button").style.display = entries.length ? "flex" : "none";
+    document.getElementById("minecraft-error").textContent = "";
     minecraftEntries = new Map(entries.map(entry => [entry.path, entry]));
-    document.getElementById("minecraft-instances")?.remove();
-    addGroup(minecraftText.instances, "minecraft-instances");
-    for (const entry of entries) {
-        const select = () => selectMinecraft(entry);
-        addGroupEntry("minecraft-instances", entry.name, "mc-" + entry.path, entry.icon, select, () => {
-            select();
-            launchMinecraft();
-        });
-    }
+    drawMinecraftGroups();
     document.getElementById("minecraft-empty").hidden = entries.length !== 0;
-    document.getElementById("library-view").style.display = entries.length ? "inherit" : "none";
+    document.getElementById("library-view").style.display = entries.length ? "flex" : "none";
     const requested = new URLSearchParams(location.search).get("viewId");
-    const previous = minecraftEntries.get(requested || selectedMinecraft?.path || localStorage.getItem("minecraft.lastInstance"));
+    const previous = minecraftEntries.get(createdPath || requested || selectedMinecraft?.path || localStorage.getItem("minecraft.lastInstance"));
     selectedMinecraft = null;
     if (entries.length) selectMinecraft(previous || entries[0]);
+    if (minecraftEntries.has(createdPath)) createdPath = null;
 }
 
 function selectMinecraft(entry) {
+    document.getElementById("library-overview").classList.remove("active");
+    document.getElementById("library-overview").style.display = "none";
+    document.getElementById("library-view").style.display = "flex";
     selectedMinecraft = entry;
     localStorage.setItem("minecraft.lastInstance", entry.path);
     highlight("mc-" + entry.path);
@@ -352,9 +368,9 @@ function selectMinecraft(entry) {
 function updateMinecraftButton() {
     if (!selectedMinecraft) return;
     let state = selectedMinecraft.state;
-    if (!signedIn && (state === "ready" || state === "failed")) state = loginState;
-    const enabled = ["ready", "failed", "login", "loginFailed"].includes(state);
-    const icon = {ready: "bx-rocket", running: "bx-check", login: "bx-log-in",
+    if (!signedIn && ["ready", "running", "failed"].includes(state)) state = loginState;
+    const enabled = ["ready", "running", "failed", "login", "loginFailed"].includes(state);
+    const icon = {ready: "bx-rocket", running: "bx-rocket", login: "bx-log-in",
         starting: "bx-loader-alt bx-spin", signingIn: "bx-loader-alt bx-spin"};
     setLaunch(minecraftText[state], "bx " + (icon[state] || "bx-error"), enabled ? "active" : "");
     const button = document.getElementById("view-launch");
@@ -364,21 +380,30 @@ function updateMinecraftButton() {
 
 function launchMinecraft() {
     const entry = selectedMinecraft;
-    if (!entry || !["ready", "failed"].includes(entry.state)) return;
+    if (!entry || !["ready", "running", "failed"].includes(entry.state)) return;
     if (!signedIn) {
-        if (loginState === "signingIn") return;
-        loginState = "signingIn";
-        updateMinecraftButton();
-        minecraftRequest("login");
+        signInMinecraft();
         return;
     }
     minecraftLaunchState(entry.path, "starting");
     minecraftRequest("start", entry.path);
 }
 
-function minecraftLoginFinished(success) {
+function updateMinecraftAccount() {
+    const button = document.getElementById("minecraft-login");
+    button.disabled = false;
+    button.querySelector("p").textContent = signedIn ? accountName : minecraftText.account;
+}
+
+function signInMinecraft() {
+    showMinecraftAccounts();
+}
+
+function minecraftLoginFinished(success, username) {
+    accountName = username;
     signedIn = success;
     loginState = success ? "login" : "loginFailed";
+    updateMinecraftAccount();
     updateMinecraftButton();
 }
 
@@ -388,13 +413,93 @@ function minecraftLaunchState(path, state) {
     if (state === "login") {
         signedIn = false;
         loginState = "login";
+        updateMinecraftAccount();
         state = "ready";
     }
     entry.state = state;
     if (selectedMinecraft === entry) updateMinecraftButton();
 }
 
-function minecraftRequestFailed() {
-    document.getElementById("minecraft-error").textContent = minecraftText.error;
-    if (loginState === "signingIn") minecraftLoginFinished(false);
+function openMinecraftCreator() {
+    const dialog = document.getElementById("minecraft-creator");
+    const form = document.getElementById("minecraft-create-form");
+    form.reset();
+    dialog.showModal();
+    changeMinecraftLoader();
+}
+
+function changeMinecraftLoader() {
+    const fields = document.getElementById("minecraft-create-form").elements;
+    const loader = fields.loader.value;
+    fields.minecraft.value = "";
+    fields.loaderVersion.value = "";
+    fields.loaderVersion.required = !["vanilla", "experimental"].includes(loader);
+    document.getElementById("minecraft-loader-field").hidden = !fields.loaderVersion.required;
+    document.getElementById("minecraft-game-versions").replaceChildren();
+    document.getElementById("minecraft-loader-versions").replaceChildren();
+    document.getElementById("minecraft-create-status").textContent = "";
+    minecraftRequest("versions", JSON.stringify({loader, minecraft: ""}));
+}
+
+function changeMinecraftVersion() {
+    const fields = document.getElementById("minecraft-create-form").elements;
+    fields.loaderVersion.value = "";
+    document.getElementById("minecraft-loader-versions").replaceChildren();
+    if (fields.loaderVersion.required && fields.minecraft.value.trim()) {
+        minecraftRequest("versions", JSON.stringify({loader: fields.loader.value, minecraft: fields.minecraft.value.trim()}));
+    }
+}
+
+function minecraftVersions(loader, minecraft, versions) {
+    const form = document.getElementById("minecraft-create-form");
+    const fields = form.elements;
+    if (!document.getElementById("minecraft-creator").open || form.querySelector("fieldset").disabled
+        || fields.loader.value !== loader || (minecraft && fields.minecraft.value.trim() !== minecraft)) return;
+    const list = document.getElementById(minecraft ? "minecraft-loader-versions" : "minecraft-game-versions");
+    list.replaceChildren(...(versions || []).map(version => new Option(version, version)));
+    const input = minecraft ? fields.loaderVersion : fields.minecraft;
+    document.getElementById("minecraft-create-status").textContent = versions?.length ? "" : minecraftText.manualVersion;
+    if (!input.value && versions?.length) {
+        input.value = versions[0];
+        if (!minecraft) changeMinecraftVersion();
+    }
+}
+
+function createMinecraftInstance(event) {
+    event.preventDefault();
+    const form = event.target;
+    const fields = form.elements;
+    const fieldset = form.querySelector("fieldset");
+    if (fieldset.disabled) return;
+    fields.name.value = fields.name.value.trim();
+    fields.minecraft.value = fields.minecraft.value.trim();
+    fields.loaderVersion.value = fields.loaderVersion.value.trim();
+    if (!form.reportValidity()) return;
+    fieldset.disabled = true;
+    document.getElementById("minecraft-create-status").textContent = minecraftText.creating;
+    minecraftRequest("create", JSON.stringify({
+        name: fields.name.value, minecraft: fields.minecraft.value,
+        loader: fields.loader.value, loaderVersion: fields.loaderVersion.value
+    }));
+}
+
+function minecraftCreated(path) {
+    createdPath = path;
+    document.querySelector("#minecraft-create-form fieldset").disabled = false;
+    document.getElementById("minecraft-creator").close();
+    minecraftRequest("library");
+}
+
+function minecraftRequestFailed(action) {
+    if (action === "versions") {
+        const form = document.getElementById("minecraft-create-form");
+        if (!form.querySelector("fieldset").disabled) document.getElementById("minecraft-create-status").textContent = minecraftText.manualVersion;
+    } else if (action === "create") {
+        document.querySelector("#minecraft-create-form fieldset").disabled = false;
+        document.getElementById("minecraft-create-status").textContent = minecraftText.createFailed;
+    } else if (action === "login") {
+        minecraftLoginFinished(false);
+    } else {
+        document.getElementById("minecraft-error").textContent = minecraftText.error;
+    }
 }

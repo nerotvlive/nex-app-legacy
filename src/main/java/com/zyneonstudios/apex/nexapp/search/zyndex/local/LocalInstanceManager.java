@@ -75,7 +75,7 @@ public class LocalInstanceManager {
                         java.util.LinkedHashMap::new
                 ));
 
-        System.gc();
+
     }
 
 

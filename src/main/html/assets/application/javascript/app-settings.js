@@ -29,7 +29,7 @@ function toggleLinuxFrame() {
 function syncUpdates() {
     let channel = document.getElementById('updater-settings-update-channel').value;
     if(channel==="experimental") {
-        if (!confirm("DANGER: If you set the update channel to \"experimental\" there is no way to revert to this app version. You will then receive the completely new NEXUS app with a new design and new features, but this is still a work in progress and may contain bugs. Are you sure you want to continue?") == true) {
+        if (!confirm("DANGER: If you set the update channel to \"experimental\" there is no way to revert to this app version. You will then receive the completely new NEX app with a new design and new features, but this is still a work in progress and may contain bugs. Are you sure you want to continue?") == true) {
             window.location.reload();
             return;
         }
@@ -163,10 +163,8 @@ function setTitle(title) {
 
 function setContent(newContent,newHighlight,url) {
     const f = document.getElementById('settings-custom-iframe');
-    f.src = "";
-    if(url) {
-        f.src = url;
-    }
+    if (url) f.src = url;
+    else f.removeAttribute("src");
     if(newHighlight) {
         newHighlight = document.getElementById(newHighlight);
     } else {
@@ -182,6 +180,7 @@ function setContent(newContent,newHighlight,url) {
                 }
             }
             content = newContent;
+            document.querySelector(".settings-content-card").scrollTop = 0;
             if (content.id === "settings-minecraft" && !minecraftSettingsLoaded) minecraftRequest("settings");
             highlight(newHighlight);
         }
@@ -316,6 +315,7 @@ function renderMinecraftSettings(values) {
     }
     minecraftSettingsLoaded = true;
     form.querySelector("fieldset").disabled = false;
+    form.querySelector("[type=submit]").disabled = false;
     form.onsubmit = saveMinecraftSettings;
     form.oninput = () => document.getElementById("minecraft-settings-status").textContent = "";
 }
@@ -331,12 +331,15 @@ function saveMinecraftSettings(event) {
         else values[input.name] = input.value.trim();
     }
     form.querySelector("fieldset").disabled = true;
+    form.querySelector("[type=submit]").disabled = true;
+    document.getElementById("minecraft-settings-status").textContent = languageText("Wird gespeichert …", "Saving…");
     minecraftRequest("save", JSON.stringify(values));
 }
 
 function minecraftSettingsSaved(invalidField) {
     const form = document.getElementById("minecraft-form");
     form.querySelector("fieldset").disabled = false;
+    form.querySelector("[type=submit]").disabled = false;
     if (invalidField) form.elements.namedItem(invalidField)?.focus();
     document.getElementById("minecraft-settings-status").textContent = invalidField
         ? settingsText[invalidField.startsWith("java") ? "runtime" : invalidField] || settingsText.number : settingsText.saved;
@@ -345,4 +348,162 @@ function minecraftSettingsSaved(invalidField) {
 function minecraftRequestFailed() {
     document.getElementById("minecraft-settings-status").textContent = settingsText.failed;
     document.querySelector("#minecraft-form fieldset").disabled = !minecraftSettingsLoaded;
+    document.querySelector("#minecraft-form [type=submit]").disabled = !minecraftSettingsLoaded;
 }
+
+async function runSettingsAction(action) {
+    try {
+        await desktopRequest("app." + action);
+    } catch (error) {
+        document.getElementById("preferences-status").textContent = error.message;
+    }
+}
+
+function addPreference(groupId, name, input) {
+    const row = uiElement("label", null, "preference-row");
+    row.append(uiElement("span", name), input);
+    document.getElementById(groupId).append(row);
+}
+
+function bindRuntimeField(form, key) {
+    const input = form.elements[key];
+    const row = input.closest(".runtime-setting");
+    const actions = uiElement("div", null, "desktop-actions runtime-actions");
+    row.append(actions);
+    const info = uiElement("small", null, "runtime-status");
+    const status = document.getElementById("minecraft-settings-status");
+
+    async function run(action) {
+        actions.querySelectorAll("button").forEach(button => button.disabled = true);
+        try {
+            status.textContent = languageText("Bitte warten …", "Please wait…");
+            if (action === "choose") {
+                const value = await desktopRequest("folder.choose");
+                if (value) input.value = value;
+                else { status.textContent = ""; return; }
+            } else if (action === "reset") {
+                input.value = (await desktopRequest("runtime.info", {field: key})).managed;
+            } else if (action === "install") {
+                input.value = await desktopRequest("runtime.install", {field: key});
+                info.textContent = languageText("Installiert", "Installed");
+            } else {
+                await desktopRequest("folder.open", {field: key});
+            }
+            status.textContent = action === "open" ? "" : languageText("Mit Speichern übernehmen.", "Save to apply.");
+        } catch (error) {
+            status.textContent = error.message;
+        } finally {
+            actions.querySelectorAll("button").forEach(button => button.disabled = false);
+        }
+    }
+
+    actions.append(
+        uiButton(languageText("Auswählen", "Choose"), () => run("choose"), "bx-folder"),
+        uiButton(languageText("Öffnen", "Open"), () => run("open"), "bx-folder-open"),
+        uiButton(languageText("Standard", "Default"), () => run("reset"), "bx-reset")
+    );
+    if (key !== "path") {
+        actions.append(uiButton(languageText("Java installieren", "Install Java"), () => run("install"), "bx-download"));
+        row.append(info);
+        desktopRequest("runtime.info", {field: key}).then(runtime => {
+            info.textContent = runtime.exists ? languageText("Installiert", "Installed") : languageText("Fehlt", "Missing");
+        }).catch(error => { info.textContent = error.message; });
+    }
+}
+
+async function loadSourceSettings() {
+    const status = document.getElementById("sources-status");
+    try {
+        const sources = await desktopRequest("catalog.sources");
+        for (const [source, name] of [["nex", "Zyndex / NEX"], ["modrinth", "Modrinth"], ["curseforge", "CurseForge"]]) {
+            const input = uiElement("input");
+            input.type = "checkbox";
+            input.checked = sources[source];
+            addPreference("indexes-group-default", name, input);
+            input.onchange = async () => {
+                input.disabled = true;
+                try {
+                    await desktopRequest("catalog.source", {source, enabled: input.checked});
+                    status.textContent = "";
+                } catch (error) {
+                    input.checked = !input.checked;
+                    status.textContent = error.message;
+                } finally { input.disabled = false; }
+            };
+        }
+    } catch (error) { status.textContent = error.message; }
+}
+
+addEventListener("DOMContentLoaded", async () => {
+    const status = document.getElementById("preferences-status");
+    const form = document.getElementById("minecraft-form");
+    const navigation = document.getElementById("settings-navigation");
+    const toggle = document.querySelector(".settings-navigation-toggle");
+    function toggleNavigation(open) {
+        navigation.classList.toggle("open", open);
+        toggle.setAttribute("aria-expanded", String(open));
+        if (!open && navigation.contains(document.activeElement)) toggle.focus();
+    }
+    toggle.onclick = () => toggleNavigation(!navigation.classList.contains("open"));
+    for (const item of navigation.querySelectorAll("li[onclick]")) {
+        item.tabIndex = 0;
+        item.setAttribute("role", "button");
+    }
+    navigation.onkeydown = event => {
+        if (event.target.matches("li") && ["Enter", " "].includes(event.key)) { event.preventDefault(); event.target.click(); }
+    };
+    document.addEventListener("click", event => {
+        if (navigation.classList.contains("open") && !toggle.contains(event.target) &&
+            (!navigation.contains(event.target) || event.target.closest("li"))) toggleNavigation(false);
+    });
+    document.addEventListener("keydown", event => {
+        if (event.key === "Escape" && navigation.classList.contains("open")) { toggleNavigation(false); toggle.focus(); }
+    });
+    for (const [group, key, de, en, type, defaultValue] of [
+        ["settings-general-appearance", "animations", "Animationen", "Animations", "checkbox", "true"],
+        ["settings-general-appearance", "customAccentColor", "Eigene Akzentfarbe", "Custom accent colour", "checkbox", "false"],
+        ["settings-general-appearance", "accentColor", "Akzentfarbe", "Accent colour", "color", "#8732ec"],
+        ["settings-general-appearance", "borderRadius", "Eckenradius (rem)", "Corner radius (rem)", "number", ""]
+    ]) {
+        const input = uiElement("input");
+        input.type = type;
+        if (type === "checkbox") input.checked = appearanceValue(key, defaultValue) === "true";
+        else input.value = appearanceValue(key, defaultValue);
+        if (type === "number") {
+            input.min = "0"; input.max = "2"; input.step = ".05";
+            input.placeholder = languageText("Standard", "Default");
+        }
+        input.onchange = () => {
+            if (input.reportValidity()) setAppearance(key, type === "checkbox" ? input.checked : input.value);
+        };
+        addPreference(group, languageText(de, en), input);
+    }
+    document.getElementById("desktop-scale").value = appearanceValue("scale", "0");
+    for (const key of ["path", "java8", "java17", "java21", "java25"]) bindRuntimeField(form, key);
+    loadSourceSettings();
+    try {
+        const prefs = await desktopRequest("app.preferences");
+        document.getElementById("settings-global-application-version").textContent = prefs.version;
+        for (const [key, de, en] of [
+            ["discord", "Discord Rich Presence", "Discord Rich Presence"],
+            ["mergeNavigation", "Integrierte Titelleiste (ab Neustart)", "Integrated title bar (after restart)"],
+            ["killOnExit", "App beim Beenden sofort schließen", "Quit the app immediately on exit"],
+            ["fallback", "Alternatives Fenster beim nächsten Start", "Fallback window on next start"]
+        ]) {
+            if (key === "mergeNavigation" && !prefs.supportsIntegratedTitlebar) continue;
+            const input = uiElement("input");
+            input.type = "checkbox"; input.checked = prefs[key];
+            addPreference("desktop-preferences", languageText(de, en), input);
+            input.onchange = async () => {
+                input.disabled = true;
+                try {
+                    await desktopRequest("app.preference", {key, enabled: input.checked});
+                    status.textContent = "";
+                } catch (error) {
+                    input.checked = !input.checked;
+                    status.textContent = error.message;
+                } finally { input.disabled = false; }
+            };
+        }
+    } catch (error) { status.textContent = error.message; }
+});

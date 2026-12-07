@@ -234,7 +234,7 @@ public class LegacyAppFrame extends NexusWebFrame implements ComponentListener, 
         // Attach the menu bar to the native frame or custom title bar.
         if (decorated && (!OperatingSystem.getType().equals(OperatingSystem.Type.Linux)|| NEXApplication.getLogger().isDebugging())) {
             menuBar.setBorderPainted(false);
-            setJMenuBar(menuBar);
+            //setJMenuBar(menuBar);
         } else {
             JLabel title = getLabel();
             title.setHorizontalTextPosition(javax.swing.SwingConstants.CENTER);
@@ -250,7 +250,7 @@ public class LegacyAppFrame extends NexusWebFrame implements ComponentListener, 
             right.add(buttons, BorderLayout.EAST);
             getTitlebar().removeAll();
             getTitlebar().setLayout(new BorderLayout());
-            getTitlebar().add(menuBar, BorderLayout.WEST);
+            //getTitlebar().add(menuBar, BorderLayout.WEST);
             getTitlebar().add(title, BorderLayout.CENTER);
             getTitlebar().add(right, BorderLayout.EAST);
 

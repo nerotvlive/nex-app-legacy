@@ -22,22 +22,22 @@ import java.util.UUID;
 public class Download {
 
     // The current state of the download.
-    private DownloadManager.DownloadState state = DownloadManager.DownloadState.WAITING;
+    private volatile DownloadManager.DownloadState state = DownloadManager.DownloadState.WAITING;
 
     // The current percentage of the download as a string.
-    private String percentString = "0%";
+    private volatile String percentString = "0%";
 
     // The start time of the download.
-    private Instant startTime;
+    private volatile Instant startTime;
 
     // The finish time of the download (null if not finished).
-    private Instant finishTime = null;
+    private volatile Instant finishTime = null;
 
     // The number of bytes read in the last check.
-    private long lastBytesRead = 0;
+    private volatile long lastBytesRead = 0;
 
     // The total size of the file to be downloaded.
-    private int fileSize = 0;
+    private volatile int fileSize = 0;
 
     // The unique identifier of the download.
     private final String id;
@@ -52,10 +52,10 @@ public class Download {
     private final URL url;
 
     // Whether the download is finished.
-    private boolean finished = false;
+    private volatile boolean finished = false;
 
     // The current percentage of the download (0-100).
-    private double percent = 0;
+    private volatile double percent = 0;
 
     // The event to be triggered when the download is finished.
     private DownloadEndEvent event = null;
@@ -157,6 +157,10 @@ public class Download {
         return false;
     }
 
+    public void queueResume() {
+        if (state == DownloadManager.DownloadState.PAUSED) state = DownloadManager.DownloadState.WAITING;
+    }
+
     public boolean isPreparing() {
         return preparing;
     }
@@ -235,9 +239,6 @@ public class Download {
         if (state != DownloadManager.DownloadState.FINISHED && state != DownloadManager.DownloadState.PAUSED) {
             setFailed();
             state = DownloadManager.DownloadState.FAILED;
-            if (failEvent != null) {
-                failEvent.execute();
-            }
             return false;
         }
         return true;
@@ -251,6 +252,8 @@ public class Download {
         }
 
         HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+        connection.setConnectTimeout(10000);
+        connection.setReadTimeout(30000);
         if (existingFileSize > 0) {
             connection.setRequestProperty("Range", "bytes=" + existingFileSize + "-");
         }
@@ -284,45 +287,21 @@ public class Download {
             return true;
         }
 
-        InputStream inputStream = connection.getInputStream();
-        FileOutputStream outputStream = new FileOutputStream(outputFile, isResuming);
-        byte[] buffer = new byte[1024];
-        int bytesRead;
-        long totalBytesRead = existingFileSize;
-        Instant lastTimeCheck = Instant.now();
-
-        while ((bytesRead = inputStream.read(buffer)) != -1) {
-            if (cancelled) {
-                inputStream.close();
-                outputStream.close();
-                state = DownloadManager.DownloadState.CANCELLED;
-                return false;
+        try (InputStream inputStream = connection.getInputStream();
+             FileOutputStream outputStream = new FileOutputStream(outputFile, isResuming)) {
+            byte[] buffer = new byte[65536];
+            long totalBytesRead = existingFileSize;
+            for (int n; (n = inputStream.read(buffer)) != -1;) {
+                if (cancelled || paused) return false;
+                outputStream.write(buffer,0,n);
+                totalBytesRead += n;
+                lastBytesRead = totalBytesRead;
+                if (fileSize > 0) setPercent(totalBytesRead * 100.0 / fileSize);
+                percentString = (int)percent + "%";
             }
-            if (paused) {
-                inputStream.close();
-                outputStream.close();
-                return false; // Signal to stop loop in start()
-            }
-
-            outputStream.write(buffer, 0, bytesRead);
-            totalBytesRead += bytesRead;
-
-            Instant now = Instant.now();
-            Duration elapsedTime = Duration.between(lastTimeCheck, now);
-
-            setPercent((totalBytesRead * 100.0) / fileSize);
-            lastBytesRead = totalBytesRead;
-
-            if (elapsedTime.getSeconds() >= 1) {
-                String s = (int) percent + "%";
-                if (!percentString.equals(s)) {
-                    percentString = s;
-                }
-                lastTimeCheck = now;
-            }
-        }
-        inputStream.close();
-        outputStream.close();
+            if (fileSize > 0 && totalBytesRead != fileSize) throw new IOException("Incomplete download");
+        } finally { connection.disconnect(); }
+        if (cancelled || paused) return false;
         setFinished();
         return true;
     }
@@ -424,7 +403,7 @@ public class Download {
 
         long bytesDownloaded = (long) (percent / 100.0 * fileSize);
         double d = (bytesDownloaded / 1024.0 / 1024.0) / elapsed.getSeconds();
-        return Math.round((d * 100) / 100);
+        return Math.round(d * 100) / 100.0;
     }
 
     /**
@@ -501,12 +480,7 @@ public class Download {
      * @param percent The current percentage of the download.
      */
     private void setPercent(double percent) {
-        this.percent = percent;
-        if (percent > 100) {
-            setFinished();
-        } else if (percent < 0) {
-            this.percent = 0;
-        }
+        this.percent = Math.clamp(percent, 0, 100);
     }
 
     /**

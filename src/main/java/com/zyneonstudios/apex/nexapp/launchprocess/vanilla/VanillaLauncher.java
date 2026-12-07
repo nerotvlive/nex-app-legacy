@@ -245,6 +245,23 @@ public class VanillaLauncher implements MinecraftLauncher {
         return this;
     }
 
+    protected boolean prepareFiles() {
+        var local = getPreLaunchHook().getInstance();
+        var type = MinecraftVersionUtils.getType(getMinecraftVersion());
+        if (local != null) {
+            type = switch (local.getJavaMajor()) {
+                case "8" -> MinecraftVersionUtils.Type.VERY_OLD;
+                case "17" -> MinecraftVersionUtils.Type.OLD;
+                case "21" -> MinecraftVersionUtils.Type.SEMI_NEW;
+                case "25" -> MinecraftVersionUtils.Type.NEW;
+                default -> type;
+            };
+        }
+        JavaUtilities.setJava(type);
+        return (local != null && com.zyneonstudios.apex.nexapp.main.NEXApplication.getInstance()
+                .getInstanceManager().hasRunningInstance(local.getPath())) || getInstaller().install();
+    }
+
     @Override
     public boolean launch() {
         if(installer == null) {
@@ -253,7 +270,7 @@ public class VanillaLauncher implements MinecraftLauncher {
         if(!running) {
             running = true;
             preLaunchHook.run();
-            if (installer.install()) {
+            if (prepareFiles()) {
                 if(framework == null) {
                     framework = new NoFramework(runPath, authInfos, GameFolder.FLOW_UPDATER);
                     this.framework.getAdditionalVmArgs().add("-Xms" + minMemory + "M");
@@ -272,7 +289,6 @@ public class VanillaLauncher implements MinecraftLauncher {
                         }
                     }
                 }
-                JavaUtilities.setJava(MinecraftVersionUtils.getType(minecraftVersion));
                 try {
                     this.gameProcess = this.framework.launch(minecraftVersion, null, NoFramework.ModLoader.VANILLA);
                     this.postLaunchHook.run();

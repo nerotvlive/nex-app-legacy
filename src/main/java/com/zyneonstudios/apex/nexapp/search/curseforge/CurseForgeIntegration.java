@@ -351,27 +351,36 @@ public class CurseForgeIntegration {
     }
 
     public static String accessAPI(String url) {
-        HttpURLConnection connection = null;
         try {
-            connection = (HttpURLConnection)new URL(url).openConnection();
-            connection.setRequestMethod("GET");
-            connection.setInstanceFollowRedirects(true);
-            connection.setUseCaches(false);
-            connection.setRequestProperty("Accept", "application/json");
-            connection.setRequestProperty("x-api-key", API_KEY);
-            int status = connection.getResponseCode();
-            if (status >= 200 && status < 300) {
-                return IOUtils.getContent(connection.getInputStream());
-            }
-            String errorBody = connection.getErrorStream() != null ? IOUtils.getContent(connection.getErrorStream()) : "";
-            throw new IOException("CurseForge API request failed (" + status + "): " + errorBody);
-        } catch (Exception e) {
+            return request(URI.create(url), null);
+        } catch (IOException e) {
             NEXApplication.getLogger().err(e.getMessage());
             return null;
-        } finally {
-            if(connection != null) {
-                connection.disconnect();
+        }
+    }
+
+    public static String request(URI uri, String body) throws IOException {
+        if (!"https".equals(uri.getScheme()) || !"api.curseforge.com".equals(uri.getHost()))
+            throw new IOException("Invalid CurseForge endpoint");
+        HttpURLConnection connection = (HttpURLConnection)uri.toURL().openConnection();
+        try {
+            connection.setInstanceFollowRedirects(false);
+            connection.setConnectTimeout(8000);
+            connection.setReadTimeout(20000);
+            connection.setRequestProperty("Accept", "application/json");
+            if (API_KEY == null || API_KEY.isBlank()) throw new IOException("CurseForge API key unavailable");
+            connection.setRequestProperty("x-api-key", API_KEY);
+            if (body != null) {
+                connection.setRequestMethod("POST");
+                connection.setDoOutput(true);
+                connection.setRequestProperty("Content-Type", "application/json");
+                try (var out = connection.getOutputStream()) { out.write(body.getBytes(java.nio.charset.StandardCharsets.UTF_8)); }
             }
+            int status = connection.getResponseCode();
+            if (status != 200) throw new IOException("CurseForge HTTP " + status);
+            try (var stream = connection.getInputStream()) { return IOUtils.getContent(stream); }
+        } finally {
+            connection.disconnect();
         }
     }
 

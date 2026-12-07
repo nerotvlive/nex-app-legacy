@@ -14,7 +14,7 @@ import java.util.UUID;
 public class DownloadManager {
 
     // Map to store downloads, keyed by their unique UUID.
-    private final HashMap<UUID, Download> downloads = new HashMap<>();
+    private final HashMap<UUID, Download> downloads = new java.util.LinkedHashMap<>();
 
     // The NexusRunner instance associated with this DownloadManager.
     private final NexusRunner runner;
@@ -42,8 +42,8 @@ public class DownloadManager {
      *
      * @return A map of download UUIDs to Download instances.
      */
-    public HashMap<UUID, Download> getDownloads() {
-        return downloads;
+    public synchronized HashMap<UUID, Download> getDownloads() {
+        return new java.util.LinkedHashMap<>(downloads);
     }
 
     /**
@@ -52,7 +52,7 @@ public class DownloadManager {
      * @param download The Download instance to add.
      * @return True if the download was successfully added, false otherwise (e.g., if a download with the same UUID already exists).
      */
-    public boolean addDownload(Download download) {
+    public synchronized boolean addDownload(Download download) {
         // Check if a download with the same UUID or the same instance already exists.
         if (!downloads.containsKey(download.getUuid()) && !downloads.containsValue(download)) {
             downloads.put(download.getUuid(), download);
@@ -67,7 +67,7 @@ public class DownloadManager {
      * @param download The Download instance to remove.
      * @return True if the download was successfully removed, false otherwise.
      */
-    public boolean removeDownload(Download download) {
+    public synchronized boolean removeDownload(Download download) {
         // Check if the download instance exists in the manager.
         if (downloads.containsValue(download)) {
             downloads.remove(download.getUuid(), download);
@@ -82,7 +82,7 @@ public class DownloadManager {
      * @param uuid The UUID of the download to remove.
      * @return True if the download was successfully removed, false otherwise.
      */
-    public boolean removeDownload(UUID uuid) {
+    public synchronized boolean removeDownload(UUID uuid) {
         // Check if a download with the given UUID exists.
         if (downloads.containsKey(uuid)) {
             downloads.remove(uuid);

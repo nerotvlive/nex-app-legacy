@@ -222,3 +222,136 @@ function minecraftRequest(action, value) {
         connector("async." + request);
     }
 }
+
+const desktopRequests = new Map();
+const desktopPageId = Math.random().toString(36).slice(2);
+let desktopSequence = 0;
+const languageText = (de, en) => document.documentElement.lang === "de" ? de : en;
+
+function desktopRequest(action, data = {}) {
+    const id = desktopPageId + "-" + (++desktopSequence);
+    return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+            desktopRequests.delete(id);
+            reject(new Error(languageText("Zeitüberschreitung", "Request timed out")));
+        }, action.startsWith("accounts.") || action === "runtime.install" || action === "instance.update" ? 600000 : 90000);
+        desktopRequests.set(id, {resolve, reject, timer});
+        minecraftRequest("request", JSON.stringify({id, action, data}));
+    });
+}
+
+function resolveDesktopRequest(id, result, error) {
+    const pending = desktopRequests.get(id);
+    if (!pending) return;
+    clearTimeout(pending.timer);
+    desktopRequests.delete(id);
+    if (error) pending.reject(new Error(error));
+    else pending.resolve(result);
+}
+
+function uiElement(tag, text, className) {
+    const node = document.createElement(tag);
+    if (text != null) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+}
+
+function uiButton(text, action, icon) {
+    const node = uiElement("button", text);
+    node.type = "button";
+    node.onclick = action;
+    if (icon) {
+        const glyph = uiElement("i", null, "bx " + icon);
+        glyph.setAttribute("aria-hidden", "true");
+        node.prepend(glyph, " ");
+    }
+    return node;
+}
+
+function desktopDialog(title) {
+    const dialog = uiElement("dialog", null, "desktop-dialog");
+    dialog.setAttribute("aria-label", title);
+    const header = uiElement("header");
+    const close = uiButton("×", () => dialog.close());
+    close.setAttribute("aria-label", languageText("Schließen", "Close"));
+    header.append(uiElement("h2", title), close);
+    const body = uiElement("div", null, "dialog-body");
+    const status = uiElement("p", null, "dialog-status");
+    status.setAttribute("role", "status");
+    dialog.append(header, body, status);
+    document.body.append(dialog);
+    dialog.addEventListener("close", () => dialog.remove(), {once: true});
+    dialog.showModal();
+    return {dialog, body, status};
+}
+
+function appearanceValue(key, fallback) {
+    return localStorage.getItem("settings.appearance."+key) ?? fallback;
+}
+function setAppearance(key,value) {
+    localStorage.setItem("settings.appearance."+key,String(value));
+    applyAppearance();
+}
+function applyAppearance() {
+    const root = document.documentElement;
+    root.classList.toggle("reduce-motion",appearanceValue("animations","true")==="false");
+    const color = appearanceValue("accentColor","");
+    if (appearanceValue("customAccentColor","false")==="true" && /^#[0-9a-f]{6}$/i.test(color)) root.style.setProperty("--accent",color);
+    else root.style.removeProperty("--accent");
+    const radius=appearanceValue("borderRadius","");
+    root.classList.toggle("custom-radius",radius !== "");
+    root.style.setProperty("--user-radius",Math.min(2,Math.max(0,Number(radius)))+"rem");
+    const scale=Number(appearanceValue("scale","0"));
+    root.style.zoom=scale ? Math.pow(1.15,Math.max(-2.5,Math.min(2.5,scale))) : "";
+    const menu=document.getElementById("menu"), panel=document.getElementById("menu-panel");
+    if (!menu || !panel) return;
+    menu.classList.toggle("inline-panel",appearanceValue("panelInlined","false")==="true");
+    panel.classList.toggle("floating-panel",appearanceValue("panelFloating","false")==="true");
+    let links=panel.querySelector(".panel-links");
+    if (!links) { links=uiElement("nav",null,"panel-links"); panel.append(links); }
+    links.replaceChildren();
+    for (const [page,key,icon] of [["downloads","downloadsInPanel","bx-download"],["settings","settingsInPanel","bx-cog"]]) {
+        const original=menu.querySelector("li:has(.bxs-"+(page==="settings" ? "cog" : "download")+")");
+        const moved=appearanceValue(key,"false")==="true";
+        if (original) original.hidden=moved;
+        if (moved) {
+            const a=uiElement("a"); a.href=page+".html"; a.title=page==="settings" ? languageText("Einstellungen","Settings") : "Downloads";
+            a.setAttribute("aria-label",a.title); a.append(uiElement("i",null,"bx "+icon)); links.append(a);
+        }
+    }
+    panel.classList.toggle("with-links",Boolean(links.children.length));
+}
+addEventListener("DOMContentLoaded",applyAppearance);
+
+addEventListener("DOMContentLoaded", () => {
+    if (window.self !== window.top) return;
+    if (typeof window.getUrl === "function") window.getUrl(location.href);
+    if (window.nexIntegratedTitlebar !== true || typeof window.startWindowDrag !== "function") return;
+
+    const bar = uiElement("div");
+    bar.id = "desktop-window-controls";
+    const title = uiElement("span", "NEX App", "window-caption");
+    const logo = uiElement("img");
+    logo.src = "../favicon.ico";
+    logo.alt = "";
+    title.prepend(logo);
+    bar.append(title);
+    bar.onmousedown = event => {
+        if (event.button === 0 && !event.target.closest("button")) window.startWindowDrag();
+    };
+    bar.ondblclick = event => {
+        if (!event.target.closest("button")) window.toggleMaximizeWindow();
+    };
+    for (const [label, icon, action] of [
+        [languageText("Minimieren", "Minimize"), "bx-minus", "minimizeWindow"],
+        [languageText("Maximieren / Wiederherstellen", "Maximize / restore"), "bx-square", "toggleMaximizeWindow"],
+        [languageText("Schließen", "Close"), "bx-x", "closeWindow"]
+    ]) {
+        const button = uiButton("", () => window[action](), icon);
+        button.title = label;
+        button.setAttribute("aria-label", label);
+        bar.append(button);
+    }
+    document.body.prepend(bar);
+    document.body.classList.add("integrated-titlebar");
+});

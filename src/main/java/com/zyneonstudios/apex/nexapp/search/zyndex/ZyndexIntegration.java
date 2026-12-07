@@ -27,23 +27,11 @@ public class ZyndexIntegration {
 
     public static boolean update(LocalInstance localInstance) {
         try {
-            JsonObject data = GsonUtility.getObject(localInstance.getInstance().getLocation()).getAsJsonObject("instance");
-            if(!data.getAsJsonObject("info").get("version").getAsString().equals(localInstance.getInstance().getVersion())) {
-                File json = new File(localInstance.getPath().replace("\\","/"));
-                File dir = new File(json.getAbsolutePath().replace("/zyneonInstance.json", ""));
-                File mods = new File(json.getAbsolutePath()+"/mods");
-                if(mods.exists()) {
-                    FileActions.deleteFolder(mods);
-                }
-                if(installInstance(new ReadableZynstance(localInstance.getInstance().getLocation()),dir)) {
-                    new JsonStorage(localInstance.getPath()).set("instance",data);
-                    System.gc();
-                    return true;
-                }
-            }
-        } catch (Exception ignore) {}
-        System.gc();
-        return false;
+            return com.zyneonstudios.apex.nexapp.search.PackInstaller.update(localInstance);
+        } catch (Exception e) {
+            NEXApplication.getLogger().err("Update unavailable for " + localInstance.getInstance().getName() + ": " + e.getMessage());
+            return false;
+        }
     }
 
     public static boolean install(Instance instance, Path installDirPath) {

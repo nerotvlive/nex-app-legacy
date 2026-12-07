@@ -14,40 +14,47 @@ record MinecraftSettings(String path, int memory, int width, int height, boolean
                          String java8, String java17, String java21, String java25) {
     private static final Gson JSON = new Gson();
 
-    static void show(NEXApplication app) {
-        var settings = app.getLocalSettings();
-        var values = new MinecraftSettings(settings.getDefaultMinecraftPath(), settings.getDefaultMinecraftMemory(),
-                settings.getDefaultMinecraftWindowWidth(), settings.getDefaultMinecraftWindowHeight(),
-                settings.getDefaultMinecraftFullscreen(), settings.minimizeApp(), settings.getDefaultMinecraftJVMArgs(),
-                settings.getDefaultMinecraftEnvArgs(), settings.getDefaultMinecraftPreLaunchCommands(),
-                settings.getDefaultMinecraftOnLaunchCommands(), settings.getDefaultMinecraftOnExitCommands(),
-                settings.getJava8Path(), settings.getJava17Path(), settings.getJava21Path(), settings.getJava25Path());
-        app.getApplicationFrame().executeJavaScript("window.renderMinecraftSettings?.(" + JSON.toJson(values) + ");");
+    static MinecraftSettings defaults(NEXApplication app) {
+        synchronized (app.getSettings()) {
+            var settings = app.getLocalSettings();
+            return new MinecraftSettings(settings.getDefaultMinecraftPath(), settings.getDefaultMinecraftMemory(),
+                    settings.getDefaultMinecraftWindowWidth(), settings.getDefaultMinecraftWindowHeight(),
+                    settings.getDefaultMinecraftFullscreen(), settings.minimizeApp(), settings.getDefaultMinecraftJVMArgs(),
+                    settings.getDefaultMinecraftEnvArgs(), settings.getDefaultMinecraftPreLaunchCommands(),
+                    settings.getDefaultMinecraftOnLaunchCommands(), settings.getDefaultMinecraftOnExitCommands(),
+                    settings.getJava8Path(), settings.getJava17Path(), settings.getJava21Path(), settings.getJava25Path());
+        }
     }
 
-    static synchronized void save(NEXApplication app, String json) {
+    static void show(NEXApplication app) {
+        app.getApplicationFrame().executeJavaScript("window.renderMinecraftSettings?.(" + JSON.toJson(defaults(app)) + ");");
+    }
+
+    static void save(NEXApplication app, String json) {
         var values = JSON.fromJson(json, MinecraftSettings.class);
         String invalidField = values.validate();
         if (invalidField != null) {
             app.getApplicationFrame().executeJavaScript("window.minecraftSettingsSaved?.(" + JSON.toJson(invalidField) + ");");
             return;
         }
-        var settings = app.getLocalSettings();
-        settings.setDefaultMinecraftPath(values.path);
-        settings.setDefaultMinecraftMemory(values.memory);
-        settings.setDefaultMinecraftWindowWidth(values.width);
-        settings.setDefaultMinecraftWindowHeight(values.height);
-        settings.setDefaultMinecraftFullscreen(values.fullscreen);
-        settings.setMinimizeApp(values.minimize);
-        settings.setDefaultMinecraftJVMArgs(values.jvmArgs);
-        settings.setDefaultMinecraftEnvArgs(values.gameArgs);
-        settings.setDefaultMinecraftPreLaunchCommands(values.preLaunch);
-        settings.setDefaultMinecraftOnLaunchCommands(values.onLaunch);
-        settings.setDefaultMinecraftOnExitCommands(values.onExit);
-        settings.setJre8path(values.java8);
-        settings.setJre17path(values.java17);
-        settings.setJre21path(values.java21);
-        settings.setJre25path(values.java25);
+        synchronized (app.getSettings()) {
+            var settings = app.getLocalSettings();
+            settings.setDefaultMinecraftPath(values.path);
+            settings.setDefaultMinecraftMemory(values.memory);
+            settings.setDefaultMinecraftWindowWidth(values.width);
+            settings.setDefaultMinecraftWindowHeight(values.height);
+            settings.setDefaultMinecraftFullscreen(values.fullscreen);
+            settings.setMinimizeApp(values.minimize);
+            settings.setDefaultMinecraftJVMArgs(values.jvmArgs);
+            settings.setDefaultMinecraftEnvArgs(values.gameArgs);
+            settings.setDefaultMinecraftPreLaunchCommands(values.preLaunch);
+            settings.setDefaultMinecraftOnLaunchCommands(values.onLaunch);
+            settings.setDefaultMinecraftOnExitCommands(values.onExit);
+            settings.setJre8path(values.java8);
+            settings.setJre17path(values.java17);
+            settings.setJre21path(values.java21);
+            settings.setJre25path(values.java25);
+        }
         app.getApplicationFrame().executeJavaScript("window.minecraftSettingsSaved?.(null);");
     }
 

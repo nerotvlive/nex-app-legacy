@@ -11,7 +11,10 @@ public class MinecraftVersionUtils {
                     version = version.substring(2);
                 }
 
-                int i = Integer.parseInt(version.split("\\.")[0]);
+                String[] parts = version.split("\\.");
+                int i = Integer.parseInt(parts[0]);
+                if (i == 20 && parts.length > 1 && Integer.parseInt(parts[1].split("-",2)[0]) >= 5)
+                    return MinecraftVersionUtils.Type.SEMI_NEW;
                 if (i < 17) {
                     return MinecraftVersionUtils.Type.VERY_OLD;
                 }

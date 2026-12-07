@@ -21,15 +21,15 @@ public class LocalInstance {
     private final HashMap<String, LocalInstanceContent> contentsMap = new HashMap<>();
     private final HashMap<String, LocalInstanceContent> contentsMapByPath = new HashMap<>();
 
-    private boolean fullscreen = NEXApplication.getInstance().getLocalSettings().getDefaultMinecraftFullscreen();
-    private int width = NEXApplication.getInstance().getLocalSettings().getDefaultMinecraftWindowWidth();
-    private int height = NEXApplication.getInstance().getLocalSettings().getDefaultMinecraftWindowHeight();
-    private int memory = NEXApplication.getInstance().getLocalSettings().getDefaultMinecraftMemory();
-    private ArrayList<String> jvmArgs = NEXApplication.getInstance().getLocalSettings().getDefaultMinecraftJVMArgs();
-    private ArrayList<String> envArgs = NEXApplication.getInstance().getLocalSettings().getDefaultMinecraftEnvArgs();
-    private ArrayList<String> preLaunchHook = NEXApplication.getInstance().getLocalSettings().getDefaultMinecraftPreLaunchCommands();
-    private ArrayList<String> onLaunchHook = NEXApplication.getInstance().getLocalSettings().getDefaultMinecraftOnLaunchCommands();
-    private ArrayList<String> onExitHook = NEXApplication.getInstance().getLocalSettings().getDefaultMinecraftOnExitCommands();
+    private boolean fullscreen;
+    private int width;
+    private int height;
+    private int memory;
+    private ArrayList<String> jvmArgs;
+    private ArrayList<String> envArgs;
+    private ArrayList<String> preLaunchHook;
+    private ArrayList<String> onLaunchHook;
+    private ArrayList<String> onExitHook;
     private String about = null;
 
 
@@ -51,6 +51,16 @@ public class LocalInstance {
     }
 
     public void reloadSettings() {
+        var defaults = NEXApplication.getInstance().getLocalSettings();
+        fullscreen = defaults.getDefaultMinecraftFullscreen();
+        width = defaults.getDefaultMinecraftWindowWidth();
+        height = defaults.getDefaultMinecraftWindowHeight();
+        memory = defaults.getDefaultMinecraftMemory();
+        jvmArgs = defaults.getDefaultMinecraftJVMArgs();
+        envArgs = defaults.getDefaultMinecraftEnvArgs();
+        preLaunchHook = defaults.getDefaultMinecraftPreLaunchCommands();
+        onLaunchHook = defaults.getDefaultMinecraftOnLaunchCommands();
+        onExitHook = defaults.getDefaultMinecraftOnExitCommands();
         this.settings = new JsonStorage(this.path.replace("zyneonInstance.json","zyneonSettings.json"));
         if (settings.has("settings.fullscreen")) {
             this.fullscreen = settings.getBool("settings.fullscreen");
@@ -82,6 +92,8 @@ public class LocalInstance {
     }
 
     public void reloadContents() {
+        contentsMap.clear();
+        contentsMapByPath.clear();
         reloadAbout();
         String baseDir = this.path.replace("zyneonInstance.json", "");
         this.contents = new JsonStorage(baseDir + "zyneonContents.json");
@@ -132,6 +144,10 @@ public class LocalInstance {
 
     public String getPath() {
         return path.replace("zyneonInstance.json","").replace("\\","/");
+    }
+
+    public String getJavaMajor() {
+        return settings.has("settings.javaMajor") ? settings.getString("settings.javaMajor") : "auto";
     }
 
     public boolean isFullscreen() {

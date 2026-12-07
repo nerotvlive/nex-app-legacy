@@ -12,13 +12,14 @@
         <link rel="stylesheet" id="css-tabs" href="../assets/cronos/css/app-tabs.css">
         <link rel="stylesheet" id="css-shared" href="../assets/application/css/app-shared.css">
         <link rel="stylesheet" id="css-page" href="../assets/application/css/app-library.css">
-        <link href='https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css' rel='stylesheet'>
+        <link href='../assets/boxicons/boxicons.css' rel='stylesheet'>
         <script src="../assets/cronos/javascript/app-base.js"></script>
         <script src="../assets/cronos/javascript/app-menu.js"></script>
         <script src="../assets/cronos/javascript/app-tables.js"></script>
         <script src="../assets/cronos/javascript/app-tabs.js"></script>
         <script src="../assets/application/javascript/app-shared.js"></script>
         <script src="../assets/application/javascript/app-library.js"></script>
+        <script src="../assets/application/javascript/app-instances.js"></script>
         <script>init();</script>
     </head>
     <body>
@@ -26,7 +27,7 @@
             <div class="flex">
                 <div class="side-menu" id="menu">
                     <div class="menu-title">
-                        <img alt="The logo of the Zyneon NEXUS App" src="../assets/application/images/logos/app/light.png">
+                        <img alt="The logo of the Zyneon NEX App" src="../assets/application/images/logos/app/light.png">
 
                     </div>
                     <ul>
@@ -78,7 +79,7 @@
                     <div class="flex library-flex">
                         <div class="library-menu">
                             <label>
-                                <select class="card title-card" id="select-game-module" onchange="onModuleChange();">
+                                <select class="card title-card" id="select-game-module" disabled onchange="onModuleChange();">
                                     <option value="minecraft">Minecraft</option>
                                     <option id="add-module-option" value="-1">Modul auswählen...</option>
                                 </select>
@@ -86,10 +87,27 @@
                             <div class="card card-disabled menu-card card-scroll">
                                 <div class="library-group" id="actions">
                                     <h3>Aktionen</h3>
+                                    <div id="minecraft-actions" style="display: none">
+                                        <a class="mc-discover" style="display: none" href="discover.html?moduleId=minecraft&amp;l=search"><i class="bx bx-search-alt"></i> Modpacks entdecken</a>
+                                        <div class="library-filter" style="display: none">
+                                            <input id="mc-filter" type="search" aria-label="Instanzen filtern" placeholder="Instanzen filtern" oninput="drawMinecraftGroups()">
+                                            <select id="mc-group" aria-label="Gruppierung" onchange="setMinecraftGrouping(this.value)">
+                                                <option value="all">Alle Instanzen</option><option value="tags">Nach Tags</option>
+                                            </select>
+                                        </div>
+                                    </div>
                                     <ul>
                                         <li id="overview-button" onclick="toggleLibraryOverview('Library Overview');">
                                             <i class='bx bxs-dashboard'></i>
                                             <p>Übersicht</p>
+                                        </li>
+                                        <li id="minecraft-new" onclick="openMinecraftCreator()">
+                                            <i class="bx bx-plus" aria-hidden="true"></i>
+                                            <p>Instanz erstellen</p>
+                                        </li>
+                                        <li id="minecraft-login" onclick="signInMinecraft()">
+                                            <i class="bx bx-user-circle"></i>
+                                            <p>nicht angemeldet</p>
                                         </li>
                                         <li id="group-actions-entry">
                                             <i></i>
@@ -152,6 +170,11 @@
                                         </h4>
                                     </div>
                                 </div>
+                                <div class="desktop-actions instance-actions">
+                                    <button type="button" onclick="showInstanceDetails('about')"><i class="bx bx-info-circle"></i> Über die Instanz</button>
+                                    <button type="button" onclick="showInstanceDetails('contents')"><i class="bx bx-layer"></i> Inhalte</button>
+                                    <button type="button" onclick="showInstanceDetails('settings')"><i class="bx bx-cog"></i> Instanzeinstellungen</button>
+                                </div>
                                 <div class="view-launch">
                                     <button type="button" id="view-launch" class="hover-wiggle"><i class='bx bx-rocket'></i> <span>STARTEN</span></button>
                                 </div>
@@ -161,5 +184,32 @@
                 </div>
             </div>
         </div>
+        <dialog id="minecraft-creator" aria-labelledby="minecraft-creator-title">
+            <form id="minecraft-create-form" onsubmit="createMinecraftInstance(event)">
+                <h2 id="minecraft-creator-title">Instanz erstellen</h2>
+                <fieldset>
+                    <label>Name <input name="name" required maxlength="80" autofocus></label>
+                    <label>Modloader
+                        <select name="loader" onchange="changeMinecraftLoader()">
+                            <option value="vanilla">Vanilla</option>
+                            <option value="experimental">Vanilla · Snapshots</option>
+                            <option value="fabric">Fabric</option>
+                            <option value="forge">Forge</option>
+                            <option value="neoforge">NeoForge</option>
+                            <option value="quilt">Quilt</option>
+                        </select>
+                    </label>
+                    <label>Minecraft-Version <input name="minecraft" list="minecraft-game-versions" required maxlength="96" onchange="changeMinecraftVersion()"></label>
+                    <datalist id="minecraft-game-versions"></datalist>
+                    <label id="minecraft-loader-field" hidden>Modloader-Version <input name="loaderVersion" list="minecraft-loader-versions" maxlength="96"></label>
+                    <datalist id="minecraft-loader-versions"></datalist>
+                    <p id="minecraft-create-status" role="status"></p>
+                    <div class="creator-buttons">
+                        <button type="button" onclick="document.getElementById('minecraft-creator').close()">Abbrechen</button>
+                        <button type="submit">Instanz erstellen</button>
+                    </div>
+                </fieldset>
+            </form>
+        </dialog>
     </body>
 </html>

@@ -19,6 +19,7 @@ public class WebviewAppFrame implements AppFrame {
     public WebviewAppFrame(String url) throws Exception {
         try {
             this.url = url;
+            boolean integratedTitlebar = supportsIntegratedTitlebar() && NEXApplication.getInstance().getLocalSettings().mergeNavigation();
             Thread.ofPlatform().start(() -> {
                 try {
                     this.webview = Webview.builder()
@@ -26,14 +27,15 @@ public class WebviewAppFrame implements AppFrame {
                             .minSize(1024, 576)
                             .width(1280)
                             .height(720)
+                            .borderless(integratedTitlebar,true)
                             .enableDeveloperTools(Main.getLogger().isDebugging())
-                            .navigate(url)
                             .build();
 
                     initWindowControls();
                     initBindings();
                     initIcon();
-
+                    if (integratedTitlebar) this.webview.setInitScript("window.nexIntegratedTitlebar = true;");
+                    this.webview.navigate(url);
                     this.webview.run();
 
                     NEXApplication.stop(0);
@@ -44,6 +46,11 @@ public class WebviewAppFrame implements AppFrame {
         } catch (Exception e) {
             throw new Exception("Could not open native webview frame: "+ e);
         }
+    }
+
+    public static boolean supportsIntegratedTitlebar() {
+        return System.getProperty("os.name").startsWith("Windows") && !NEXApplication.getInstance().isOnlineUI()
+                && (Main.getAddress() == null || Main.getAddress().isBlank());
     }
 
     private void initIcon() {

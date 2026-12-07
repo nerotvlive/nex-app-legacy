@@ -24,7 +24,8 @@ public class NexusRunner {
      */
     private final UUID runnerID = UUID.randomUUID();
 
-    private UUID downloading = null;
+    private volatile UUID downloading = null;
+    private CompletableFuture<Boolean> transfer;
     private double maxSpeedMbps = 0;
     private final int MAX_SAMPLES = 20;
 
@@ -95,40 +96,26 @@ public class NexusRunner {
             System.gc();
         }
 
-        CompletableFuture.runAsync(()-> {
-
-            if (downloading != null) {
-                NEXApplication.getInstance().getApplicationFrame().executeJavaScript("document.getElementById('downloads-button').style.color = 'var(--nex-primary)';");
-                NEXApplication.getInstance().getApplicationFrame().executeJavaScript("document.getElementById('downloads-button').querySelector('span').style.textShadow = '0 0 0.3rem var(--nex-primary)';");
-                NEXApplication.getInstance().getApplicationFrame().executeJavaScript("document.getElementById('downloads-button').querySelector('i').style.textShadow = '0 0 0.3rem var(--nex-primary)';");
-                NEXApplication.getInstance().getApplicationFrame().executeJavaScript("document.getElementById('downloads-icon').classList.add('downloading');");
-            } else {
-                NEXApplication.getInstance().getApplicationFrame().executeJavaScript("document.getElementById('downloads-button').style.color = '';");
-                NEXApplication.getInstance().getApplicationFrame().executeJavaScript("document.getElementById('downloads-button').querySelector('span').style.textShadow = '';");
-                NEXApplication.getInstance().getApplicationFrame().executeJavaScript("document.getElementById('downloads-button').querySelector('i').style.textShadow = '';");
-                NEXApplication.getInstance().getApplicationFrame().executeJavaScript("document.getElementById('downloads-icon').classList.remove('downloading');");
-            }
-
-
-            if (downloading != null) {
-                Download download = NEXApplication.getInstance().getDownloadManager().getDownloads().get(downloading);
-                double speed = download.getSpeedMbps();
-                addSample(download.getUuid(), speed);
-                if (download.isFinished() || download.getState().equals(DownloadManager.DownloadState.PAUSED)) {
-                    downloading = null;
+        var app = NEXApplication.getInstance();
+        if (app.getDownloadManager() == null || app.getApplicationFrame() == null) return;
+        var downloads = app.getDownloadManager().getDownloads();
+        if (transfer == null || transfer.isDone()) {
+            downloading = null;
+            transfer = null;
+            for (Download download : downloads.values()) {
+                if (download.getState() == DownloadManager.DownloadState.WAITING && !download.isPreparing()) {
+                    downloading = download.getUuid();
+                    transfer = CompletableFuture.supplyAsync(download::start);
+                    break;
                 }
-            } else {
-                NEXApplication.getInstance().getDownloadManager().getDownloads().forEach((uuid, download) -> {
-                    if (download.getState().equals(DownloadManager.DownloadState.WAITING) && !download.isPreparing()) {
-                        downloading = uuid;
-                        download.start();
-                    } else if (download.getState().equals(DownloadManager.DownloadState.PAUSED) && !download.isPreparing()) {
-                        downloading = uuid;
-                        download.resume();
-                    }
-                });
             }
-        });
+        } else {
+            var active = downloads.get(downloading);
+            if (active != null && active.getStartTime() != null) addSample(downloading,active.getSpeedMbps());
+        }
+        boolean active = downloading != null || com.zyneonstudios.apex.nexapp.search.PackJobs.hasActive();
+        app.getApplicationFrame().executeJavaScript("document.getElementById('downloads-button')?.classList.toggle('has-downloads'," + active + ");"
+                + "document.getElementById('downloads-icon')?.classList.toggle('downloading'," + active + ");");
 
         if (NEXApplication.getInstance().getApplicationFrame().getURL().contains("page=downloads")) {
             NEXApplication.getInstance().getDownloadManager().getDownloads().forEach((uuid, download) -> {

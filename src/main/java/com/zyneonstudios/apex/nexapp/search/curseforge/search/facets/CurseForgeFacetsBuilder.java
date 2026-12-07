@@ -79,20 +79,20 @@ public class CurseForgeFacetsBuilder {
         if(categoryId != null) {
             facets = facets+"&categoryId=" + categoryId;
         }
-        if(categoryIds != null) {
-            facets = facets+"&categoryIds=" + Arrays.toString(categoryIds).replace("[","]");
+        if(categoryIds != null && categoryIds.length > 0) {
+            facets = facets+"&categoryIds=" + java.net.URLEncoder.encode(new com.google.gson.Gson().toJson(categoryIds), java.nio.charset.StandardCharsets.UTF_8);
         }
         if(gameVersion != null) {
-            facets = facets+"&gameVersion=" + gameVersion;
+            facets = facets+"&gameVersion=" + java.net.URLEncoder.encode(gameVersion, java.nio.charset.StandardCharsets.UTF_8);
         }
-        if(gameVersions != null) {
-            facets = facets+"&gameVersions=" + Arrays.toString(gameVersions).replace("[","]");
+        if(gameVersions != null && gameVersions.length > 0) {
+            facets = facets+"&gameVersions=" + java.net.URLEncoder.encode(new com.google.gson.Gson().toJson(gameVersions), java.nio.charset.StandardCharsets.UTF_8);
         }
         if(modLoaderType != null) {
-            facets = facets+"&modLoaderType=" + modLoaderType;
+            facets = facets+"&modLoaderType=" + modLoaderType.ordinal();
         }
-        if(modLoaderTypes != null) {
-            facets = facets+"&modLoaderTypes=" + Arrays.toString(modLoaderTypes).replace("[","]");
+        if(modLoaderTypes != null && modLoaderTypes.length > 0) {
+            facets = facets+"&modLoaderTypes=" + java.net.URLEncoder.encode(new com.google.gson.Gson().toJson(Arrays.stream(modLoaderTypes).mapToInt(Enum::ordinal).toArray()), java.nio.charset.StandardCharsets.UTF_8);
         }
         if(gameVersionTypeId != null) {
             facets = facets+"&gameVersionTypeId=" + gameVersionTypeId;
@@ -104,7 +104,7 @@ public class CurseForgeFacetsBuilder {
             facets = facets+"&primaryAuthorId=" + primaryAuthorId;
         }
         if(slug != null) {
-            facets = facets+"&slug=" + slug;
+            facets = facets+"&slug=" + java.net.URLEncoder.encode(slug, java.nio.charset.StandardCharsets.UTF_8);
         }
         return facets;
     }

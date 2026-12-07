@@ -1,373 +1,211 @@
-/*
-    Main settings part
-    Menu and content window
-*/
-
+/* The content pane owns the scrolling. Its available width changes with the sidebar and UI scale. */
 .cnt {
-    border-top-left-radius: 1.5rem !important;
+    box-sizing: border-box;
+    min-width: 0;
+    height: 100%;
     background: var(--background);
-    background-size: cover;
-    height: calc(100% - 1px);
-    border-left: 1px solid rgb(65, 65, 65);
-    border-top: 1px solid rgb(65, 65, 65);
+    border: solid var(--border2);
+    border-width: 1px 0 0 1px;
+    container: settings-shell / inline-size;
 }
-
-/*Initializing the settings container*/
 .settings {
-    padding: 0; margin: 0;
-    width: 100%; max-width: 100%;
-    overflow: hidden;
-    border-top-left-radius: 1.5rem;
+    box-sizing: border-box;
+    display: grid;
+    grid-template-columns: clamp(12rem, 24%, 18rem) minmax(0, 1fr);
+    gap: .875rem;
+    height: 100%;
+    padding: 1rem;
 }
-
-/*Initializing the menu container*/
-.settings .settings-menu {
-    position: absolute;
-    padding: 1rem 0.5rem 1rem 1rem;
-    width: 18rem;max-width: 18rem;
-    height: calc(100% - 2rem);
-    max-height: calc(100% - 2rem);
-    overflow: hidden;
-}
-
-/*Initializing the content container*/
+.settings .settings-menu, .settings .settings-content { min-width: 0; min-height: 0; }
 .settings .settings-content {
-    position: absolute;
-    top: 0; right: 0.4rem;
-    padding: 1rem 0.5rem 1rem 1rem;
-    width: calc(100% - 20.75rem); max-width: calc(100% - 20.75rem);
-    height: calc(100% - 2rem);
-    max-height: calc(100% - 2rem);
-    overflow: hidden;
-
-    .group.template {
-        display: none;
-    }
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 1rem;
 }
-
-/*Initializing default card width*/
-.settings .settings-content .card, .settings .settings-menu .card {
-    width: calc(100% - 2.25rem);
+.settings .card { box-sizing: border-box; width: 100%; margin: 0; }
+.settings .settings-content > .card:first-child { padding: .85rem 1rem; }
+.settings .settings-menu-card, .settings .settings-content-card {
+    height: 100%;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border2) transparent;
 }
+.settings .settings-content-card { padding: 1rem; container: settings-fields / inline-size; }
+.settings .settings-menu-card::-webkit-scrollbar, .settings .settings-content-card::-webkit-scrollbar { display: block; width: .45rem; }
+.settings .settings-menu-card::-webkit-scrollbar-thumb, .settings .settings-content-card::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 1rem; }
+.settings .settings-menu-card li { display: flex; align-items: center; gap: .4rem; height: auto; min-height: 1.75rem; }
+.settings .settings-menu-card li :is(i, img, p) { position: static; padding: 0; margin: 0; }
+.settings .settings-menu-card li i { flex: none; }
+.settings .settings-menu-card li p { margin: 0 !important; min-width: 0; width: auto; white-space: normal; line-height: 1.3; }
+.settings .settings-menu-card ul + h3 { margin-top: .75rem; }
 
-/*Sizing the cards and enable scrolling*/
-.settings .settings-content .settings-content-card, .settings .settings-menu .settings-menu-card {
-    position: relative;
-    height: calc(100% - 2.3rem);
-    overflow-y: auto !important;
-}
-
-/*
-    Settings menu window
-*/
-
-/*Disable inactive elements*/
-.settings .settings-menu .settings-menu-card #settings-group-template, #linux-settings-custom-frame, #settings-module-template, #settings-general, #settings-global, #settings-indexes, #settings-modules, #settings-about, #updater-settings, #settings-custom {
-    display: none;
-}
-
-/*Enable active elements*/
-.settings .settings-menu .settings-menu-card, #settings-general.active, #settings-global.active, #settings-indexes.active, #settings-modules.active, #settings-about.active, #settings-custom.active {
-    display: inherit !important;
-}
-
-/*
-    Settings content window
-*/
-
-.settings .settings-content .settings-content-card {
-    padding: 0.5rem !important;
-    width: calc(100% - 1.25rem) !important;
-    height: calc(100% - 6.8rem);
-}
-
-.settings .settings-content h4 {
-    color: var(--foreground2);
-    font-size: 1rem;
-    margin: 0.4rem 0 0.25rem 0.75rem;
-}
-
-.settings .settings-content h3 {
-    position: relative;
-    background: var(--background3);
-    border: 2px solid var(--border2) !important;
-    padding: 0.125rem 0.5rem 0.25rem 0.5rem;
-    border-radius: 0.5rem;
-    margin: 0 0.5rem 0.5rem 0.5rem;
-    transition: all 0.25s ease;
-}
-
-.settings .settings-content .group {
-    transition: background-color 0.25s ease !important;
-    padding: 0.5rem 0 0.5rem 0;
-    border-radius: 0.5rem;
-}
-
-.settings .settings-content .group:hover {
-    background: var(--background);
-    padding: 0.5rem;
-}
-
-.settings .settings-content .group:hover h4 {
-    margin: 0.4rem 0 0.25rem 0.25rem;
-}
-
-.settings .settings-content .group h3 {
-    transition: background-color 0.25s ease !important;
-    color: var(--highlight);
-}
-
-.settings .settings-content .group:hover h3 {
-    background: var(--background3);
-    margin: 0 0 0.5rem 0;
-}
-
-.settings .settings-content h3:hover {
-    background: var(--border2) !important;
-}
-
-.settings .settings-content h3 input {
-    cursor: pointer;
-    position: absolute;
-    top: 0.6rem;
-    right: 0.7rem;
-}
-
-.settings {
-    .settings-content {
-        h3 {
-            overflow: hidden;
-            .slider {
-                input {
-                    accent-color: var(--accent2);
-                    opacity: 0.75;
-                }
-
-                input:hover {
-                    opacity: 1;
-                }
-            }
-
-            .toggle {
-                position: absolute;
-                top: 0; right: 0;
-                margin: 0.3rem;
-                width: 2.75rem;
-                height: 1.5rem;
-                transition: all 0.25s ease;
-                background: var(--background2);
-                border-radius: 0.75rem;
-
-                .toggle-slider {
-                    position: absolute;
-                    background: var(--foreground2);
-                    opacity: 0.75;
-                    width: 1rem;
-                    height: 1rem;
-                    margin: 0.25rem;
-                    border-radius: 0.5rem;
-                    transition: all 0.15s ease;
-                    animation: toggleSlideLeft 0.15s ease-in-out;
-                    animation-fill-mode: forwards;
-                }
-            }
-
-            .toggle:hover {
-                cursor: pointer;
-            }
-
-            .toggle.active {
-                .toggle-slider {
-                    opacity: 0.8;
-                    background: var(--accent2);
-                    animation: toggleSlideRight 0.15s ease-in-out;
-                    animation-fill-mode: forwards;
-                }
-            }
-
-            .value {
-                .setting-button {
-                    position: absolute;
-                    right: 0.15rem;
-                    top: 0.1rem;
-                    font-size: 1rem;
-                    border-radius: 0.4rem;
-                    padding: 0.2rem 0.2rem 0 0.2rem;
-                    border: 2px solid var(--border) !important;
-                    background: var(--background2);
-                    color: var(--foreground2);
-                    transition: all 0.25s ease;
-                }
-
-                .setting-value {
-                    color: var(--foreground2);
-                    font-family: OpenSans, sans-serif;
-                    overflow: hidden;
-                    white-space: nowrap;
-                    text-overflow: ellipsis;
-                    max-width: calc(100% - 18rem);
-                    position: absolute;
-                    font-weight: 1;
-                    right: 2rem;
-                    top: 0.2rem;
-                }
-            }
-        }
-
-        h3:hover {
-            .toggle {
-                background: var(--background3);
-            }
-
-            .setting-button {
-                border: 2px solid var(--border1) !important;
-                background: var(--background3);
-            }
-
-            .setting-button:hover {
-                border: 2px solid var(--highlight) !important;
-                background: var(--highlight);
-                color: var(--background5);
-                cursor: pointer;
-            }
-        }
-    }
-}
-
-.settings .settings-content h3 select {
-    position: absolute;
-    top: 0; right: 0;
-    font-size: 1rem;
-    color: var(--foreground2);
-    padding: 0.46rem;
-    border-radius: 0.35rem;
-}
-
-.settings .settings-content h3 span.text {
-    color: var(--foreground2);
-    font-weight: 1;
-    position: absolute;
-    text-align: right;
-    right: 0.4rem;
-}
-
-.settings .settings-content h3 span.buttons {
-    color: var(--foreground2);
-    font-weight: 1;
-    position: absolute;
-    text-align: right;
-    right: 0.2rem;
-
-    span {
-        margin-left: 0.25rem;
-    }
-
-    a {
-        transition: all 0.25s ease;
-        background: var(--background2);
-        border: 2px solid var(--border) !important;
-        padding: 0 0.3rem 0.1rem 0.3rem;
-        border-radius: 0.5rem;
-        margin-left: 0.25rem;
-        color: var(--foreground2);
-        text-decoration: none;
-    }
-
-    a:hover {
-        cursor: pointer;
-        background: var(--highlight);
-        color: var(--background5);
-        border-color: var(--highlight) !important;
-        box-shadow: 0 0 0.2rem var(--highlight);
-    }
-
-    a.danger:hover {
-        color: white !important;
-        border-color: red !important;
-    }
-}
-
-.settings .settings-content h3 select:hover {
-    cursor: pointer;
-}
-
-.settings .settings-content h3 select option {
-    text-align: left;
-    background: var(--background4);
-    color: var(--foreground);
-}
-
-.settings .settings-content h3 select option:checked {
-    text-align: right;
-}
-
-.settings .settings-content h3:hover select {
-    color: var(--foreground);
-}
-
-.settings .settings-content #settings-custom iframe {
-    position: absolute;
-    width: calc(100% - 1rem); height: calc(100% - 1rem);
-    border-radius: 0.5rem;
-}
-
-@keyframes toggleSlideRight {
-    0% {
-        transform: translateX(0);
-    }
-    100% {
-        transform: translateX(1.25rem);
-    }
-}
-
-@keyframes toggleSlideLeft {
-    0% {
-        transform: translateX(1.25rem);
-    }
-    100% {
-        transform: translateX(0);
-    }
-}
-#settings-minecraft { display: none; }
-#settings-minecraft.active { display: block; }
-
-#minecraft-form fieldset {
-    border: 0;
+#settings-group-template, #settings-module-template, #updater-settings, #linux-settings-custom-frame,
+.settings-content-card > div:not(.active), .settings-content .group.template { display: none; }
+.settings-content-card > div.active { display: block; }
+.settings-content .group { display: grid; gap: .375rem; }
+.settings-content .group + .group { margin-top: 1.25rem; }
+.settings-content .group h4 { margin: 0 0 .1rem; color: var(--foreground2); font-size: .95rem; }
+.settings-content .group h3, .settings-content .preference-row, #minecraft-form .group > label,
+.settings-content .runtime-setting, .settings-content a.settings-link {
+    box-sizing: border-box;
+    min-width: 0;
     margin: 0;
-    padding: 0;
+    padding: .45rem .7rem;
+    color: var(--foreground);
+    background: var(--background3);
+    border: 1px solid var(--border2) !important;
+    border-radius: .5rem;
+    font: inherit;
+    line-height: 1.4;
 }
-
-#minecraft-form label {
+.settings-content .group h3, .settings-content .preference-row, #minecraft-form .group > label {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 48%);
+    align-items: center;
+    gap: .45rem .85rem;
+    min-height: 2.45rem;
+}
+.settings-content .group h3 > :last-child, .settings-content .preference-row > input {
+    justify-self: end;
+    max-width: 100%;
+}
+.settings-content .group h3 label { display: block; }
+.settings-content .group h3 .text, .settings-content .group h3 .buttons, .settings-content .group h3 .value {
+    min-width: 0;
+    color: var(--foreground2);
+    overflow-wrap: anywhere;
+    text-align: end;
+}
+.settings-content .buttons, .settings-content .value { display: inline-flex; gap: .35rem; flex-wrap: wrap; align-items: center; justify-content: flex-end; }
+.settings-content .buttons a, .settings-content .setting-button { color: var(--foreground); text-decoration: underline; cursor: pointer; }
+.settings-content select, .settings-content input, .settings-content textarea { box-sizing: border-box; max-width: 100%; min-width: 0; font: inherit; }
+.settings-content select {
+    padding: .2rem .35rem;
+    background: var(--background3);
+    color: var(--foreground);
+    cursor: pointer;
+}
+.settings-content select option { background: var(--background2); color: var(--foreground); }
+.settings-content input[type=range] { width: 9rem; accent-color: var(--accent); }
+.settings-content input[type=color] { width: 2.8rem; height: 1.65rem; padding: .1rem; cursor: pointer; }
+.settings-content input[type=checkbox], .settings-content .toggle {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    justify-self: end;
+    width: 2.4rem;
+    height: 1.4rem;
+    box-sizing: border-box;
+    border: 1px solid var(--border2) !important;
+    border-radius: 1rem;
+    background: var(--background2);
+    cursor: pointer;
+}
+.settings-content input[type=checkbox]::before, .settings-content .toggle-slider {
+    content: "";
+    width: .9rem;
+    height: .9rem;
+    margin-inline-start: .2rem;
+    border-radius: 50%;
+    background: var(--foreground2);
+    transition: transform .15s;
+}
+.settings-content input[type=checkbox]:checked, .settings-content .toggle.active { background: var(--accent); }
+.settings-content input[type=checkbox]:checked::before, .settings-content .toggle.active .toggle-slider { transform: translateX(1rem); background: white; }
+.settings-content input:is([type=text], [type=number]), .settings-content textarea {
+    width: 100%;
+    padding: .35rem .5rem;
+    border-radius: .35rem;
+    border: 1px solid var(--border2) !important;
+    color: var(--foreground);
+    background: var(--background2);
+}
+.settings-content .preference-row input[type=number] { width: 7.5rem; }
+.settings-content :is(input, select, textarea, a, button):focus-visible {
+    outline: 2px solid var(--accent2);
+    outline-offset: 1px;
+}
+.settings-content a.settings-link {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    margin: 0.35rem 0.5rem;
-    padding: 0.4rem 0.65rem;
-    background: var(--background3);
-    color: var(--foreground);
-    border-radius: 0.5rem;
+    gap: .55rem;
+    text-decoration: none;
 }
+.settings-link i { font-size: 1.2rem; }
+.settings-link i:last-child { margin-inline-start: auto; }
+.settings-content a.settings-link:hover, #minecraft-form .runtime-actions button:hover:enabled { border-color: var(--accent2) !important; color: var(--highlight); }
 
-#minecraft-form input:not([type="checkbox"]), #minecraft-form textarea {
-    width: 52%;
-    padding: 0.25rem 0.5rem;
-    border-radius: 0.3rem;
+#minecraft-form fieldset { min-width: 0; margin: 0; padding: 0; }
+#minecraft-form .runtime-setting {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "label status" "path path" "actions actions";
+    align-items: center;
+    gap: .45rem .75rem;
+    padding: .65rem .7rem;
+}
+.runtime-setting label { grid-area: label; }
+.runtime-setting .runtime-status { grid-area: status; color: var(--foreground2); font-size: .85rem; }
+.runtime-setting input { grid-area: path; }
+.runtime-setting .runtime-actions { grid-area: actions; display: flex; gap: .4rem; flex-wrap: wrap; }
+#minecraft-form .runtime-actions button, .settings-save button {
+    display: inline-flex;
+    align-items: center;
+    gap: .25rem;
+    padding: .3rem .6rem;
+    border: 1px solid var(--border2) !important;
+    border-radius: .4rem;
+    font: inherit;
+    font-size: .875rem;
+    color: var(--foreground);
     background: var(--background2);
-    color: var(--foreground);
-    font: inherit;
-}
-
-#minecraft-form textarea { resize: vertical; }
-#minecraft-form .button, #minecraft-settings-status { margin: 0.5rem; }
-
-#minecraft-form button {
-    background: var(--accent);
-    color: var(--highlight);
     cursor: pointer;
-    padding: 0.4rem 1rem;
-    border-radius: 0.5rem;
-    font: inherit;
 }
+#minecraft-form textarea { resize: vertical; }
+#minecraft-form .settings-save {
+    position: sticky;
+    bottom: -1rem;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    margin-top: .75rem;
+    padding: .75rem 0;
+    background: var(--background2);
+    border-top: 1px solid var(--border2) !important;
+}
+.settings-save button { padding: .4rem 1rem; color: white; background: var(--accent); }
+.settings-save button:disabled, #minecraft-form :disabled { opacity: .65; cursor: default; }
+.settings-content [role=status] { color: var(--foreground2); overflow-wrap: anywhere; }
+.settings-content [role=status]:empty { display: none; }
+#settings-custom, #settings-custom iframe { width: 100%; height: 100%; }
 
-#minecraft-form fieldset:disabled button { cursor: wait; }
+.settings-navigation-toggle { display: none; }
+@container settings-shell (max-width: 43rem) {
+    .settings { position: relative; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); padding: .6rem; }
+    .settings .settings-menu {
+        display: none;
+        position: absolute;
+        z-index: 5;
+        inset: 3.9rem .6rem auto auto;
+        width: min(18rem, calc(100% - 1.2rem));
+        max-height: calc(100% - 4.5rem);
+    }
+    .settings .settings-menu.open { display: flex; }
+    .settings .settings-menu-card { height: auto; }
+    .settings .settings-content { gap: .5rem; }
+    .settings .settings-content > .card:first-child { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .5rem .75rem; }
+    .settings .settings-content h2 { font-size: 1.2rem; }
+    .settings .settings-navigation-toggle {
+        display: inline-flex; align-items: center; gap: .25rem;
+        padding: .35rem .5rem; background: var(--background3); color: var(--foreground);
+        border: 1px solid var(--border2) !important; border-radius: .4rem; font: inherit; cursor: pointer;
+    }
+}
+@container settings-fields (max-width: 26rem) {
+    .settings-content .group h3, #minecraft-form .group > label:not(:has(input[type=checkbox])) { grid-template-columns: minmax(0, 1fr); }
+    .settings-content .group h3 > :last-child { justify-self: start; }
+    .settings-content .preference-row, #minecraft-form .group > label:has(input[type=checkbox]) { grid-template-columns: minmax(0, 1fr) auto; }
+}

@@ -244,3 +244,109 @@ h3.input-list:hover {
 #drive-button {
     display: none !important;
 }
+
+.desktop-dialog {
+    box-sizing: border-box;
+    margin: auto;
+    width: min(36rem, 92vw);
+    max-height: 84vh;
+    overflow: auto;
+    padding: 1.25rem;
+    color: var(--foreground);
+    background: var(--background2);
+    border: 1px solid var(--border);
+    border-radius: 1rem;
+    box-shadow: 0 1rem 4rem #0005;
+}
+.desktop-dialog::backdrop { background: #0009; }
+.desktop-dialog header, .desktop-actions, .desktop-row { display: flex; align-items: center; gap: .55rem; flex-wrap: wrap; }
+.desktop-dialog header { justify-content: space-between; margin-bottom: 1rem; }
+.desktop-dialog header h2 { font-size: 1.3rem; }
+.desktop-dialog .dialog-body { display: grid; gap: .75rem; }
+.desktop-dialog label { display: grid; gap: .3rem; }
+.desktop-dialog fieldset { display: grid; gap: .65rem; min-width: 0; padding: 0; border: 0; }
+.desktop-dialog button, .desktop-actions button, .desktop-dialog select, .desktop-dialog input, .desktop-dialog textarea,
+.catalog-filters select, .catalog-filters button, .library-filter input, .library-filter select, .catalog-action {
+    box-sizing: border-box; color: var(--foreground); background: var(--background3); font: inherit;
+    border: 1px solid var(--border); border-radius: .45rem; padding: .4rem .65rem;
+}
+.desktop-dialog input[type=checkbox], .catalog-filters input { accent-color: var(--accent); width: auto; }
+.desktop-dialog button, .desktop-actions button, .catalog-action, .catalog-filters button { cursor: pointer; }
+.desktop-dialog button:hover:enabled, .desktop-actions button:hover:enabled, .catalog-action:hover:enabled { border-color: var(--accent); }
+.desktop-dialog :disabled { opacity: .6; }
+.desktop-dialog button.primary, .catalog-action.primary { background: var(--accent); color: white; }
+.desktop-dialog .dialog-status:empty { display: none; }
+.desktop-dialog .dialog-status { margin-top: .75rem; }
+.desktop-row { padding: .65rem; border: 1px solid var(--border); border-radius: .5rem; }
+.desktop-row .row-name { flex: 1; overflow-wrap: anywhere; min-width: 7rem; }
+.desktop-dialog .account-uuid, .desktop-dialog small { display: block; color: var(--foreground2); font-size: .8rem; }
+.desktop-dialog .tabs { display: flex; gap: .4rem; flex-wrap: wrap; }
+.desktop-dialog .tabs [aria-pressed=true] { border-color: var(--accent); }
+.desktop-dialog .override-field { display: grid; gap: .35rem; padding-bottom: .65rem; border-bottom: 1px solid var(--border); }
+.desktop-dialog .override-field label { display: flex; justify-content: space-between; align-items: center; gap: .6rem; }
+.desktop-dialog .override-field textarea { min-height: 3.5rem; resize: vertical; }
+.desktop-dialog .detail-about { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
+
+.reduce-motion *, .reduce-motion *::after, .reduce-motion *::before { animation-duration: 0s !important; transition-duration: 0s !important; }
+.custom-radius :is(.card, .desktop-dialog, #minecraft-creator, .button) { border-radius: var(--user-radius); }
+.side-menu li[hidden], .side-menu.inline-panel.inactive .menu-panel { display: none; }
+.side-menu .menu-panel.floating-panel { left: .25rem; bottom: .25rem; border-radius: .75rem; background: var(--background3); }
+.side-menu .menu-panel.with-links { display: block !important; }
+.side-menu .menu-panel.with-links p { display: none; }
+.side-menu .menu-panel .panel-links { display: flex; position: absolute; bottom: 1rem; left: 4rem; gap: .75rem; }
+.side-menu.inactive .menu-panel.with-links { height: 7rem; }
+.side-menu.inactive .menu-panel .panel-links { left: .8rem; bottom: 4rem; flex-direction: column; }
+.panel-links a { color: var(--foreground); font-size: 1.15rem; }
+
+body.integrated-titlebar { --titlebar-height: 2rem; }
+#desktop-window-controls {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 200;
+    display: flex;
+    align-items: stretch;
+    height: var(--titlebar-height);
+    background: var(--background5);
+    color: var(--foreground);
+    user-select: none;
+}
+#desktop-window-controls .window-caption {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: .5rem;
+    padding-inline: .85rem;
+    font: .8rem OpenSans, sans-serif;
+}
+#desktop-window-controls .window-caption img { width: 1rem; height: 1rem; }
+#desktop-window-controls button {
+    display: grid;
+    place-items: center;
+    width: 2.85rem;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font-size: 1.1rem;
+    cursor: pointer;
+}
+#desktop-window-controls button:hover { background: var(--background3); }
+#desktop-window-controls button:last-child:hover { background: #ad3030; color: white; }
+body.integrated-titlebar > .full { top: var(--titlebar-height); bottom: 0; height: auto; }
+body.integrated-titlebar:not(:has(> .full)) { padding-top: var(--titlebar-height); }
+#overlay:not(.active) { visibility: hidden; pointer-events: none; }
+body > .full > .flex:first-child { flex: 0 0 auto; }
+body > .full > :is(.cnt, .discover-content, .downloads-content) { min-width: 0; }
+
+.desktop-dialog button.account-uuid { border: 0; padding: 0; background: transparent; overflow-wrap: anywhere; text-align: left; }
+
+#downloads-button.has-downloads i, .side-menu:has(#downloads-button.has-downloads) .panel-links a[href="downloads.html"] { color: var(--accent); }
+
+.side-menu.inactive:not(.submenu) > ul { margin-top: .5rem; }
+
+:is(#search-content, .search-filter, .downloads-content, .minecraft-library .menu-card, #library-view, .desktop-dialog) {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border2) transparent;
+    overscroll-behavior: contain;
+}
+:is(#search-content, .search-filter, .downloads-content, .minecraft-library .menu-card, #library-view, .desktop-dialog)::-webkit-scrollbar { display: block; width: .45rem; }
+:is(#search-content, .search-filter, .downloads-content, .minecraft-library .menu-card, #library-view, .desktop-dialog)::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 1rem; }

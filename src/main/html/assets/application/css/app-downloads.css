@@ -97,3 +97,12 @@
 #template-download-card {
     display: none;
 }
+.downloads-content { box-sizing: border-box; flex: 1; width: auto; height: 100%; min-width: 0; }
+.download-card h2 { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem .75rem; }
+.download-card .download-title { min-width: 0; overflow-wrap: anywhere; }
+.download-card h2 .download-state { position: static; font-size: 1rem; color: var(--foreground2); }
+.download-card .download-progress { position: static; display: block; text-align: end; font-size: 1rem; }
+.download-card .download-bar { margin-top: .25rem; }
+.download-card .desktop-actions:not(:empty) { margin-top: .75rem; }
+.desktop-actions a { display: inline-flex; align-items: center; color: var(--foreground); text-decoration: underline; }
+.download-card .desktop-actions p { white-space: normal; overflow-wrap: anywhere; }

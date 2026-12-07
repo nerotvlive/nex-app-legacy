@@ -5,8 +5,8 @@
     <modelVersion>4.0.0</modelVersion>
 
     <groupId>com.zyneonstudios.apex</groupId>
-    <artifactId>nex-app-legacy</artifactId>
-    <version>3.1.1</version>
+    <artifactId>nex-app-classic</artifactId>
+    <version>2.4.0</version>
 
     <properties>
         <maven.compiler.source>25</maven.compiler.source>
@@ -14,7 +14,7 @@
         <nexus.name>Praeparatio Ultima</nexus.name>
         <nexus.type>stable</nexus.type>
         <app.mainClass>com.zyneonstudios.apex.nexapp.Main</app.mainClass>
-        <app.name>NEX App (Legacy)</app.name>
+        <app.name>NEX App (Classic)</app.name>
         <app.vendor>Zyneon Apex</app.vendor>
         <app.version.jpackage>${version}</app.version.jpackage>
     </properties>
@@ -35,6 +35,12 @@
     </repositories>
 
     <dependencies>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter-engine</artifactId>
+            <version>5.14.3</version>
+            <scope>test</scope>
+        </dependency>
         <!-- MAVEN CENTRAL REPOSITORY -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -107,7 +113,7 @@
         <dependency>
             <groupId>com.zyneonstudios.apex</groupId>
             <artifactId>jauri-webview</artifactId>
-            <version>0.30</version>
+            <version>0.34</version>
         </dependency>
 
         <!-- JITPACK.IO REPOSITORY -->
@@ -144,6 +150,11 @@
             </resource>
         </resources>
         <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.5.5</version>
+            </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
@@ -370,7 +381,7 @@
                                     <winShortcut>true</winShortcut>
                                     <winMenu>true</winMenu>
                                     <winMenuGroup>${app.vendor}</winMenuGroup>
-                                    <winUpgradeUuid>${nexapp.installer.legacy}</winUpgradeUuid>
+                                    <winUpgradeUuid>${nexapp.installer.classic}</winUpgradeUuid>
                                 </configuration>
                             </execution>
                             <execution>
@@ -391,7 +402,7 @@
                                     <winShortcut>true</winShortcut>
                                     <winMenu>true</winMenu>
                                     <winMenuGroup>${app.vendor}</winMenuGroup>
-                                    <winUpgradeUuid>${nexapp.installer.legacy}</winUpgradeUuid>
+                                    <winUpgradeUuid>${nexapp.installer.classic}</winUpgradeUuid>
                                 </configuration>
                             </execution>
                         </executions>

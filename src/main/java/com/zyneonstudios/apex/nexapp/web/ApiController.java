@@ -29,11 +29,7 @@ public class ApiController {
                                     "arch", System.getProperty("os.arch")
                             )
                     ),
-                    "version", Map.of(
-                            "number", NEXApplication.getInstance().getVersion(),
-                            "name", Main.getVersionName(),
-                            "type", Main.getVersionType()
-                    ),
+                    "version", NEXApplication.getInstance().getVersionInfo(),
                     "scheme", "LEGACY"
             ));
         } else {

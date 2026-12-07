@@ -99,7 +99,7 @@ public class CombinedSearch {
                     JsonObject curseforgeResult = hit.getAsJsonObject();
                     JsonObject result = new JsonObject();
                     result.addProperty("id", StringUtility.encodeData(curseforgeResult.get("id").getAsString()));
-                    if (curseforgeResult.get("logo").isJsonObject()) {
+                    if (curseforgeResult.has("logo") && curseforgeResult.get("logo").isJsonObject()) {
                         result.addProperty("iconUrl", curseforgeResult.get("logo").getAsJsonObject().get("url").getAsString());
                     }
                     result.addProperty("name", StringUtility.encodeData(curseforgeResult.get("name").getAsString()));
@@ -124,7 +124,7 @@ public class CombinedSearch {
                     JsonObject modrinthResult = hit.getAsJsonObject();
                     JsonObject result = new JsonObject();
                     result.addProperty("id", StringUtility.encodeData(modrinthResult.get("project_id").getAsString()));
-                    result.addProperty("iconUrl", modrinthResult.get("icon_url").getAsString());
+                    result.addProperty("iconUrl", PackCatalog.value(modrinthResult, "icon_url"));
                     result.addProperty("name", StringUtility.encodeData(modrinthResult.get("title").getAsString()));
                     result.addProperty("downloads", modrinthResult.get("downloads").getAsString());
                     result.addProperty("followers", modrinthResult.get("follows").getAsString());
@@ -132,7 +132,7 @@ public class CombinedSearch {
                     authors.add(StringUtility.encodeData(modrinthResult.get("author").getAsString()));
                     result.add("authors", authors);
                     result.addProperty("summary", StringUtility.encodeData(modrinthResult.get("description").getAsString()));
-                    result.addProperty("url", "https:modrinth.com/modpack/" + modrinthResult.get("slug").getAsString());
+                    result.addProperty("url", "https://modrinth.com/modpack/" + modrinthResult.get("slug").getAsString());
                     result.addProperty("source", "Modrinth");
                     result.addProperty("connector", StringUtility.encodeData("install.minecraft.modrinth." + modrinthResult.get("project_id").getAsString()));
                     modrinthJsonResults.add(result);
@@ -140,7 +140,7 @@ public class CombinedSearch {
             }
 
             List<JsonObject> nexJsonResults = new ArrayList<>();
-            for (int i = offset*hits; i < nexResults.size(); i++) {
+            for (int i = offset*hits; i < Math.min(nexResults.size(), (offset+1)*hits); i++) {
                 ReadableZynstance instance = nexResults.get(i);
                 JsonObject result = new JsonObject();
                 result.addProperty("id", StringUtility.encodeData(instance.getId()));

@@ -2,7 +2,6 @@ package com.zyneonstudios.apex.nexapp.main;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import com.starxg.keytar.Keytar;
 import com.zyneonstudios.apex.nexapp.Main;
 import com.zyneonstudios.apex.nexapp.downloads.DownloadManager;
 import com.zyneonstudios.apex.nexapp.frame.AppFrame;
@@ -17,7 +16,6 @@ import com.zyneonstudios.apex.nexapp.listeners.PageLoadListener;
 import com.zyneonstudios.apex.nexapp.main.console.NexusConsoleHandler;
 import com.zyneonstudios.apex.nexapp.main.console.commands.*;
 import com.zyneonstudios.apex.nexapp.modules.ModuleLoader;
-import com.zyneonstudios.apex.nexapp.search.curseforge.CurseForgeCategories;
 import com.zyneonstudios.apex.nexapp.search.zyndex.local.LocalInstanceManager;
 import com.zyneonstudios.apex.nexapp.utilities.ApplicationLogger;
 import com.zyneonstudios.apex.nexapp.utilities.MicrosoftAuthenticator;
@@ -53,7 +51,8 @@ import java.util.stream.Stream;
 public class NEXApplication {
 
     private static final Logger log = LoggerFactory.getLogger(NEXApplication.class);
-    private ReadableZyndex NEX = null;
+    private volatile ReadableZyndex NEX = null;
+    private long indexLoadedAt;
     private final LocalInstanceManager instanceManager;
     private final OperatingSystem.Type operatingSystem;
 
@@ -61,7 +60,7 @@ public class NEXApplication {
     private final Gson fastGson = new GsonBuilder().create();
 
     //Authentication
-    private static AuthInfos authInfos = null;
+    private static volatile AuthInfos authInfos = null;
 
     //Download management
     private final DownloadManager downloadManager;
@@ -113,7 +112,7 @@ public class NEXApplication {
 
         // Setup settings and data storage
         getLogger().log("Setup settings and data storage...");
-        settings = new JsonStorage(workingDirFile.getAbsolutePath() + "/data/settings.json");
+        settings = new SettingsStorage(workingDirFile.toPath().resolve("data/settings.json"));
         data = new JsonStorage(workingDirFile.getAbsolutePath() + "/data/application.json");
 
         // Determine UI mode (online or local)
@@ -222,16 +221,13 @@ public class NEXApplication {
         }
 
         instanceManager = new LocalInstanceManager(new JsonStorage(workingDirFile.getAbsolutePath() + "/data/instances.json"));
-        CurseForgeCategories.init();
 
+
+        MicrosoftAuthenticator.init();
         CompletableFuture.runAsync(()->{
             getLogger().log("Checking if user is logged in...");
-            MicrosoftAuthenticator.init();
             try {
-                if(Keytar.getInstance().getPassword("ZNA||00||00","0")!=null) {
-                    MicrosoftAuthenticator.refresh(new String(Base64.getDecoder().decode(Keytar.getInstance().getPassword("ZNA||01||00",Keytar.getInstance().getPassword("ZNA||00||00","0")+"_0"))),true);
-                }
-
+                MicrosoftAuthenticator.restore();
             } catch (Exception e) {
                 NEXApplication.getLogger().printErr("NEX","AUTHENTICATION","Couldn't initialize key management. Account credentials won't be saved. You'll have to login everytime you restart the application.",e.getMessage(), e.getStackTrace(), "If you're on Linux try to install libsecret.");
             }
@@ -239,7 +235,7 @@ public class NEXApplication {
 
         CompletableFuture.runAsync(()->{
             getLogger().log("Initializing NEX connection...");
-            NEX = new ReadableZyndex("https://zyneonstudios.github.io/nexus-nex/zyndex/index.json");
+            getNEX();
         });
         this.downloadManager = new DownloadManager(this);
     }
@@ -331,20 +327,16 @@ public class NEXApplication {
                         browser.loadURL(NEXApplication.getInstance().getBaseUrl()+"601?url="+browser.getURL());
                     }
                 }
-                if(applicationFrame!=null) {
-                    applicationFrame.executeJavaScript("version = \""+getVersion()+"\";");
-                    applicationFrame.executeJavaScript("document.getElementById('nexapp-titlebar').classList.add('hidden');");
-                    applicationFrame.executeJavaScript("document.getElementById('nexapp-content').classList.remove('rounded-tl-2xl'); document.getElementById('nexapp-content').classList.remove('border-t'); document.getElementById('nexapp-content').classList.remove('border-l');");
-                }
+
             }
         });
         webSetup.getWebClient().addLoadHandler(new CefLoadHandlerAdapter() {
             @Override
             public void onLoadEnd(CefBrowser browser, CefFrame frame, int httpStatusCode) {
-                if(applicationFrame!=null) {
-                    applicationFrame.executeJavaScript("version = \""+getVersion()+"\";");
-                    applicationFrame.executeJavaScript("document.getElementById('nexapp-titlebar').classList.add('hidden');");
-                    applicationFrame.executeJavaScript("document.getElementById('nexapp-content').classList.remove('rounded-tl-2xl'); document.getElementById('nexapp-content').classList.remove('border-t'); document.getElementById('nexapp-content').classList.remove('border-l');");
+                if (frame.isMain() && applicationFrame != null) {
+                    applicationFrame.executeJavaScript("window.version = \""+getVersion()+"\";",
+                            "document.getElementById('nexapp-titlebar')?.classList.add('hidden');",
+                            "document.getElementById('nexapp-content')?.classList.remove('rounded-tl-2xl', 'border-t', 'border-l');");
                 }
             }
         });
@@ -421,8 +413,8 @@ public class NEXApplication {
     }
 
     public String getBaseUrl() {
-        if(Main.getAdress() != null && !Main.getAdress().isBlank() && Main.getAdress().startsWith("http://")) {
-            return Main.getAdress();
+        if(Main.getAddress() != null && !Main.getAddress().isBlank() && Main.getAddress().startsWith("http://")) {
+            return Main.getAddress();
         }
         return onlineUI ? "https://nerotvlive.github.io/nex-app/src/main/html/" : "http://localhost:" + Main.getPort() + "/";
     }
@@ -660,6 +652,10 @@ public class NEXApplication {
         return Main.getVersion();
     }
 
+    public Map<String, String> getVersionInfo() {
+        return Map.of("number", getVersion(), "name", Main.getVersionName(), "type", Main.getVersionType());
+    }
+
     /**
      * Gets the application's settings storage.
      *
@@ -795,7 +791,14 @@ public class NEXApplication {
      *
      * @return The ReadableZyndex object of our official modpack repository
      */
-    public ReadableZyndex getNEX() {
+    public synchronized ReadableZyndex getNEX() {
+        if (NEX == null || System.currentTimeMillis() - indexLoadedAt > 600000) {
+            var refreshed = new ReadableZyndex("https://zyneonstudios.github.io/nexus-nex/zyndex/index.json");
+            if (refreshed.getInstances() != null && !refreshed.getInstances().isEmpty()) {
+                NEX = refreshed;
+                indexLoadedAt = System.currentTimeMillis();
+            } else if (NEX == null) throw new IllegalStateException("Zyndex index unavailable");
+        }
         return NEX;
     }
 

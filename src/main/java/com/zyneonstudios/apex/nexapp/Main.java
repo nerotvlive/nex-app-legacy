@@ -50,7 +50,7 @@ public class  Main {
     // Application Configuration
     private static String path = getDefaultPath();
     private static String ui = null;
-    private static String adress = null;
+    private static String address = null;
     private static int port = 8094;
     private static final String INSTANCE_LOCK_FILE = ".nex-app.instance";
     private static final String INSTANCE_PING_OK = "OK";
@@ -180,7 +180,7 @@ public class  Main {
                         System.exit(0);
                     }
                     case "-u", "--ui" -> ui = args[i + 1];
-                    case "-a", "--address", "--url" -> adress = args[i + 1];
+                    case "-a", "--address", "--url" -> address = args[i + 1];
                     case "-p", "--path" -> path = args[i + 1];
                     case "-o", "--online" -> ui = "online";
                     case "-d", "--debug" -> logger.enableDebug();
@@ -199,12 +199,12 @@ public class  Main {
         return fallbackFrame;
     }
 
-    public static String getAdress() {
-        return adress;
+    public static String getAddress() {
+        return address;
     }
 
-    public static void setAdress(String adress) {
-        Main.adress = adress;
+    public static void setAddress(String adress) {
+        Main.address = adress;
     }
 
     /**

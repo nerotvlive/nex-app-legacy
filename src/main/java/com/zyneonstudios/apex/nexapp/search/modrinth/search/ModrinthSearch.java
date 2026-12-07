@@ -85,7 +85,8 @@ public class ModrinthSearch {
 
     public JsonObject search() {
         try {
-            if (searchRequest == null) {
+            String requestUrl = searchRequest;
+            if (requestUrl == null) {
 
                 String search = "https://api.modrinth.com/v2/search";
 
@@ -129,9 +130,9 @@ public class ModrinthSearch {
                     }
                 }
 
-                searchRequest = search;
+                requestUrl = search;
             }
-            return GsonUtility.getObject(searchRequest);
+            return GsonUtility.getObject(requestUrl);
         } catch (Exception e) {
             NEXApplication.getLogger().err("[Minecraft] Could not search through Modrinth: " + e.getMessage());
             return null;

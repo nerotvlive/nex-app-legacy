@@ -85,7 +85,8 @@ public class CurseForgeSearch {
 
     public JsonObject search() {
         try {
-            if (searchRequest == null) {
+            String requestUrl = searchRequest;
+            if (requestUrl == null) {
                 String search = "https://api.curseforge.com/v1/mods/search?gameId=432";
                 if (query != null) {
                     if (!query.isEmpty() && !query.isBlank()) {
@@ -95,13 +96,13 @@ public class CurseForgeSearch {
                 }
                 search = search + "&index=" + offset;
                 search = search + "&pageSize=" + limit;
-                search = search + "&sortOrder=desc";
+                search = search + "&sortOrder=desc&sortField=" + (sortOrder.ordinal()+1);
                 if(facets != null && !facets.isEmpty()) {
                     search = search + facets;
                 }
-                searchRequest = search;
+                requestUrl = search;
             }
-            return NEXApplication.getInstance().getFastGson().fromJson(CurseForgeIntegration.accessAPI(searchRequest), JsonObject.class);
+            return NEXApplication.getInstance().getFastGson().fromJson(CurseForgeIntegration.accessAPI(requestUrl), JsonObject.class);
         } catch (Exception e) {
             NEXApplication.getLogger().err("[Minecraft] Could not search through CurseForge: " + e.getMessage());
             return null;

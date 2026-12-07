@@ -10,11 +10,12 @@
         <link rel="stylesheet" id="css-card" href="../assets/cronos/css/app-cards.css">
         <link rel="stylesheet" id="css-shared" href="../assets/application/css/app-shared.css">
         <link rel="stylesheet" id="css-page" href="../assets/application/css/app-discover.css">
-        <link href='https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css' rel='stylesheet'>
+        <link href='../assets/boxicons/boxicons.css' rel='stylesheet'>
         <script src="../assets/cronos/javascript/app-base.js"></script>
         <script src="../assets/cronos/javascript/app-menu.js"></script>
         <script src="../assets/application/javascript/app-shared.js"></script>
         <script src="../assets/application/javascript/app-discover.js"></script>
+        <script src="../assets/application/javascript/app-catalog.js"></script>
         <script>searchTerm = "Klicke zum Suchen"; init();</script>
     </head>
     <body>
@@ -22,7 +23,7 @@
             <div class="flex">
                 <div class="side-menu" id="menu">
                     <div class="menu-title">
-                        <img alt="The logo of the Zyneon NEXUS App" src="../assets/application/images/logos/app/light.png">
+                        <img alt="The logo of the Zyneon NEX App" src="../assets/application/images/logos/app/light.png">
 
                     </div>
                     <ul>
@@ -79,7 +80,8 @@
                         <div class="buttons" id="search-buttons">
                             <h4 class="danger" id="close-search-button" onclick="closeSearch();">X</h4>
                             <label>
-                                <select id="search-type-select" onchange="location.href = 'discover.html?moduleId='+document.getElementById('search-type-select').value+'&l=search';">
+                                <select disabled id="search-type-select" onchange="location.href = 'discover.html?moduleId='+document.getElementById('search-type-select').value+'&l=search';">
+                                    <option value="minecraft">Minecraft Modpacks</option>
                                     <option value="-1" id="add-module-option">App-Module</option>
                                 </select>
                             </label>
@@ -87,9 +89,8 @@
                     </div>
                     <div class="search-bar flex">
                         <label>
-                            <input type="text" placeholder="Suche deaktiviert" id="search-bar" onclick="openSearch();" disabled>
+                            <input type="search" placeholder="Modpacks suchen" aria-label="Modpacks suchen" id="search-bar" onfocus="openSearch()">
                         </label>
-                        <i class='bx bx-search-alt'></i>
                     </div>
                 </div>
                 <div id="discover-start">
@@ -100,14 +101,14 @@
                                 <div class="card warning">
                                     <h4>
                                         Hej! Schön, dass du hier bist. Wir müssen dich über ein bevorstehendes Update informieren!<br>
-                                        Die NEXUS App erhält demnächst ein großes Update, welches viele neue Funktionen und eine modernere Oberfläche bietet.<br>
+                                        Die NEX App erhält demnächst ein großes Update, welches viele neue Funktionen und eine modernere Oberfläche bietet.<br>
                                         Es ist dir möglich, die neue App zu testen, indem du den Updatakanal in den Einstellungen auf "Experimental" einstellst. ACHTUNG: DU kannst dann aber NICHT zu der aktuellen Version zurückkehren!
                                     </h4>
                                 </div>
                             </div>
                             <div class="flex home-quick">
                                 <div class="app-logo">
-                                    <img alt="The Zyneon Studios NEXUS App logo" src="../assets/application/images/logos/app/light.png">
+                                    <img alt="The Zyneon Studios NEX App logo" src="../assets/application/images/logos/app/light.png">
                                 </div>
                                 <div class="card quick-links">
                                     <h4>Verlinkungen</h4>
@@ -125,12 +126,12 @@
                                     <div class="line"></div>
                                     <div class="links">
                                         <h3 class="reload" onclick="location.reload();"><i class='bx bx-refresh'></i>App neu laden</h3>
-                                        <h3 class="restart" onclick="connector('sync.restart');"><i class='bx bx-revision'></i>App neu starten</h3>
+                                        <h3 class="restart" onclick="desktopRequest('app.restart');"><i class='bx bx-revision'></i>App neu starten</h3>
                                         <div class="line"></div><br>
                                     </div>
                                 </div>
                                 <div class="nexus-logo">
-                                    <img alt="The Zyneon NEXUS logo" src="../assets/application/images/logos/nexus.png">
+                                    <img alt="The Zyneon NEX logo" src="../assets/application/images/logos/nexus.png">
                                 </div>
                             </div>
                             <br><br><br>
@@ -154,6 +155,7 @@
                     <div class="flex search-flex">
                         <div class="card card-disabled filter-card">
                             <div class="search-filter">
+                                <div id="catalog-filters" class="catalog-filters"></div>
                                 <div class="filter-group" id="filter-group-template">
                                     <h4></h4>
                                     <div class="filter-toggle" id="toggle-template">
@@ -180,6 +182,7 @@
                             </div>
                         </div>
                         <div id="search-content">
+                            <div id="catalog-status" role="status"></div>
                             <div class="result-overlay"></div>
                             <div class="card result-card" id="result-template">
                                 <div class="flex">
@@ -204,7 +207,7 @@
                                 </div>
                             </div>
                             <div class="flex search-actions">
-                                <a class="button" id="load-more">Mehr laden</a>
+                                <button type="button" class="button" id="load-more">Mehr laden</button>
                             </div>
                         </div>
                     </div>

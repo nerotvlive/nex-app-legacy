@@ -22,26 +22,17 @@ public class ZyndexSearch {
 
     @SuppressWarnings("all")
     public ArrayList<ReadableZynstance> search(String searchTerm) {
-        if(!searchTerm.replace(" ","").isEmpty()) {
-            cachedSearchTerm = searchTerm;
-        }
-
+        cachedSearchTerm = searchTerm;
+        String query = searchTerm.strip().toLowerCase(java.util.Locale.ROOT);
         ArrayList<ReadableZynstance> results = new ArrayList<>();
-        if(!instances.isEmpty()) {
-            for(ReadableZynstance instance : instances) {
-                boolean idMatching = false;
-                if (searchTerm.equals(instance.getId())) {
-                    idMatching = true;
-                }
-
-                if(instance.getName().toLowerCase().contains(searchTerm.toLowerCase())||instance.getAuthor().toLowerCase().contains(searchTerm.toLowerCase())||idMatching) {
-                    if(!instance.isHidden()||idMatching) {
-                        results.add(instance);
-                    }
-                }
-            };
+        for (var instance : instances) {
+            boolean exactId = searchTerm.equals(instance.getId());
+            if (Boolean.TRUE.equals(instance.isHidden()) && !exactId) continue;
+            String text = String.join(" ", java.util.Objects.toString(instance.getName(), ""),
+                    java.util.Objects.toString(instance.getAuthors(), ""), java.util.Objects.toString(instance.getSummary(), ""),
+                    java.util.Objects.toString(instance.getTags(), ""));
+            if (exactId || text.toLowerCase(java.util.Locale.ROOT).contains(query)) results.add(instance);
         }
-
         cachedResults = results;
         return cachedResults;
     }

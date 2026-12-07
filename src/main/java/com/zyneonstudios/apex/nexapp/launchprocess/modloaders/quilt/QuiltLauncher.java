@@ -65,7 +65,7 @@ public class QuiltLauncher extends FabricLauncher implements ModloaderLauncher {
         if(!running) {
             running = true;
             getPreLaunchHook().run();
-            if (getInstaller().install()) {
+            if (prepareFiles()) {
                 if(getFramework() == null) {
                     withFramework(new NoFramework(getRunPath(), authInfos, GameFolder.FLOW_UPDATER));
                     getFramework().getAdditionalVmArgs().add("-Xms" + getMinMemory() + "M");
@@ -84,7 +84,6 @@ public class QuiltLauncher extends FabricLauncher implements ModloaderLauncher {
                         }
                     }
                 }
-                JavaUtilities.setJava(MinecraftVersionUtils.getType(getMinecraftVersion()));
                 try {
                     this.gameProcess = getFramework().launch(getMinecraftVersion(), modloaderVersion, NoFramework.ModLoader.QUILT);
                     getPostLaunchHook().run();

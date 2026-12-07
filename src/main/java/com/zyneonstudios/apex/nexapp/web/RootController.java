@@ -135,6 +135,8 @@ public class RootController {
             return MediaType.valueOf("text/css");
         } else if (path.endsWith(".js")) {
             return MediaType.valueOf("application/javascript");
+        } else if (path.endsWith(".woff2")) {
+            return MediaType.valueOf("font/woff2");
         } else {
             return MediaType.APPLICATION_OCTET_STREAM;
         }

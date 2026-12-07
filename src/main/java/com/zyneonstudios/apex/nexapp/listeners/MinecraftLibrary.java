@@ -3,11 +3,9 @@ package com.zyneonstudios.apex.nexapp.listeners;
 import com.google.gson.Gson;
 import com.zyneonstudios.apex.nexapp.launchprocess.MinecraftLauncher;
 import com.zyneonstudios.apex.nexapp.launchprocess.MinecraftLauncherHook;
-import com.zyneonstudios.apex.nexapp.launchprocess.MinecraftVersionUtils;
 import com.zyneonstudios.apex.nexapp.main.NEXApplication;
 import com.zyneonstudios.apex.nexapp.search.zyndex.ZyndexIntegration;
 import com.zyneonstudios.apex.nexapp.search.zyndex.local.LocalInstance;
-import com.zyneonstudios.apex.nexapp.utilities.JavaUtilities;
 import com.zyneonstudios.apex.nexapp.utilities.MicrosoftAuthenticator;
 import com.zyneonstudios.nexus.instance.ReadableZynstance;
 
@@ -22,7 +20,7 @@ public final class MinecraftLibrary {
     private static final Set<String> starting = ConcurrentHashMap.newKeySet();
 
     private record Entry(String path, String name, String version, String loader, String summary,
-                         String icon, String thumbnail, String state) {}
+                         String icon, String thumbnail, List<String> tags, String state) {}
 
     static void list() {
         var manager = NEXApplication.getInstance().getInstanceManager();
@@ -33,15 +31,15 @@ public final class MinecraftLibrary {
             if (instance.getMinecraftVersion() == null || instance.getMinecraftVersion().isBlank()) continue;
             entries.add(new Entry(local.getPath(), instance.getName(), instance.getMinecraftVersion(),
                     instance.getModloader(), instance.getSummary(), instance.getIconUrl(),
-                    instance.getThumbnailUrl(), state(local.getPath())));
+                    instance.getThumbnailUrl(), instance.getTags(), state(local.getPath())));
         }
         NEXApplication.getInstance().getApplicationFrame().executeJavaScript("window.renderMinecraftLibrary?.("
-                + JSON.toJson(entries) + "," + MicrosoftAuthenticator.isLoggedIn() + ");");
+                + JSON.toJson(entries) + "," + MicrosoftAuthenticator.isLoggedIn() + "," + JSON.toJson(MicrosoftAuthenticator.getUsername()) + ");");
     }
 
-    private static String state(String path) {
-        if (NEXApplication.getInstance().getInstanceManager().hasRunningInstance(path)) return "running";
-        return starting.contains(path) ? "starting" : "ready";
+    public static String state(String path) {
+        if (starting.contains(path)) return "starting";
+        return NEXApplication.getInstance().getInstanceManager().hasRunningInstance(path) ? "running" : "ready";
     }
 
     public static void notifyState(String path, String state) {
@@ -61,24 +59,25 @@ public final class MinecraftLibrary {
             notifyState(path, "login");
             return;
         }
-        if (!starting.add(path)) return;
+        synchronized (app.getInstanceManager()) {
+            if (!app.getInstanceManager().getInstances().containsKey(path) || !starting.add(path)) return;
+        }
+        boolean launched = false;
         try {
-            if (app.getInstanceManager().hasRunningInstance(path)) {
-                notifyState(path, "running");
-                return;
-            }
             notifyState(path, "starting");
             // JavaUtilities selects the runtime process-wide. Only prepare one launch at a time.
             synchronized (MinecraftLibrary.class) {
-                ZyndexIntegration.update(local);
-                local = new LocalInstance(new File(path, "zyneonInstance.json").getAbsolutePath());
-                if (!launch(app, local)) notifyState(path, "failed");
+                if (!app.getInstanceManager().hasRunningInstance(path)) ZyndexIntegration.update(local);
+                synchronized (app.getInstanceManager()) {
+                    local = new LocalInstance(new File(path, "zyneonInstance.json").getAbsolutePath());
+                }
+                launched = launch(app, local);
             }
         } catch (Exception e) {
             NEXApplication.getLogger().err("Minecraft launch failed for " + path + ": " + e.getMessage());
-            notifyState(path, "failed");
         } finally {
             starting.remove(path);
+            notifyState(path, launched || app.getInstanceManager().hasRunningInstance(path) ? state(path) : "failed");
         }
     }
 
@@ -96,7 +95,6 @@ public final class MinecraftLibrary {
         launcher.withPreLaunchHook(MinecraftLauncherHook.getInstancePreLaunchHook(launcher, local));
         launcher.withPostLaunchHook(MinecraftLauncherHook.getInstancePostLaunchHook(launcher, local));
         launcher.withPostCloseHook(MinecraftLauncherHook.getInstanceGameCloseHook(launcher, local));
-        JavaUtilities.setJava(MinecraftVersionUtils.getType(instance.getMinecraftVersion()));
         return launcher.launch();
     }
 

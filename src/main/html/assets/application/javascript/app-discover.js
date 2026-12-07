@@ -1,12 +1,30 @@
 let searchTerm = "Click to search";
-let moduleId = "-1";
+let moduleId = "minecraft";
 let query = "";
 let offset = 0;
+
+async function showAppVersion() {
+    let version;
+    if (typeof window.resolve !== "function") {
+        try {
+            const response = await fetch("/api/status", {cache: "no-store"});
+            if (response.ok) version = (await response.json()).version;
+        } catch {
+            // A separately hosted UI can still reach the app through its desktop connector.
+        }
+    }
+    if (!version?.number || !version.name) version = await desktopRequest("app.version");
+
+    setMenuPanel(null, null, null, false);
+    document.getElementById("panel-title").textContent = version.number;
+    document.getElementById("panel-description").textContent = version.name;
+    showMenuPanel();
+}
 
 function initDiscover() {
     const urlParams = new URLSearchParams(window.location.search);
 
-    if(urlParams.get("moduleId")!==null||localStorage.getItem("settings.lastSearchModule")!==null) {
+    if(urlParams.get("moduleId")!==null||localStorage.getItem("settings.lastSearchModule") && localStorage.getItem("settings.lastSearchModule") !== "-1") {
         if(urlParams.get("moduleId")!==null) {
             moduleId = urlParams.get('moduleId');
             if(moduleId==="modules") {
@@ -26,11 +44,14 @@ function initDiscover() {
     }
 
     if(urlParams.get("s")) {
-        query = decodeURIComponent(urlParams.get("s"));
+        query = urlParams.get("s");
         document.getElementById("search-bar").value = query;
         document.getElementById('search-bar').placeholder = query;
     }
 
+    const selector=document.getElementById("search-type-select");
+    if (!urlParams.has("moduleId") && !Array.from(selector.options).some(option => option.value === moduleId)) moduleId="minecraft";
+    selector.value = moduleId;
     if(urlParams.get("l")) {
         if(urlParams.get("l")==="search") {
             document.getElementById('search-bar').disabled = false;
@@ -45,7 +66,8 @@ function openSearch() {
     const search = document.getElementById("discover-search");
     if(!search.classList.contains('active')) {
         search.classList.add('active');
-        if(query) {
+        if (moduleId === 'minecraft') startCatalog();
+        else if(query) {
             connector("sync.discover.search."+moduleId.replaceAll("-1","modules")+"."+offset+"."+query);
         } else {
             connector("sync.discover.search." + moduleId.replaceAll("-1", "modules")+"."+offset);
@@ -68,7 +90,7 @@ function openSearch() {
     }
 
     deactivateMenu("menu",true);
-    document.getElementById("search-bar").placeholder = "Goggles";
+
 }
 
 function closeSearch() {
@@ -237,12 +259,14 @@ function showTab(tabId) {
 
 addEventListener("DOMContentLoaded", () => {
     document.getElementById("load-more").onclick = function () {
+        if (moduleId === "minecraft") { loadCatalogPage(); return; }
         offset = offset+20;
         connector("sync.discover.search." + moduleId.replaceAll("-1", "modules")+"."+offset);
     }
     showTab("home");
+    document.getElementById("search-bar").addEventListener("input", () => { if (moduleId === "minecraft") scheduleCatalog(); });
     initDiscover();
-    setMenuPanel("", "web app", "undefined version", true);
+    showAppVersion().catch(error => deb("Could not load the app version: " + error.message));
 
     let theme = document.getElementById("css-colors").href;
     if(theme.includes("app-colors-light.css")) {
@@ -255,6 +279,7 @@ addEventListener("DOMContentLoaded", () => {
     document.getElementById("news-frame").src="https://danieldieeins.github.io/Zyneon-Application/news/news.html?type=new&theme="+theme;
 
     document.getElementById("search-bar").addEventListener('keydown', function(event) {
+        if (event.key === "Enter" && moduleId === "minecraft") { event.preventDefault(); openSearch(); scheduleCatalog(0); return; }
         if (event.keyCode === 13) {
             const value = document.getElementById("search-bar").value;
             location.href = "discover.html?moduleId="+moduleId+"&l=search&s="+encodeURIComponent(value);

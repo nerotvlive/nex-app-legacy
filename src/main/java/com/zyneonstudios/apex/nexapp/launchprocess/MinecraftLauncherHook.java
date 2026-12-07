@@ -92,7 +92,6 @@ public abstract class MinecraftLauncherHook {
             public void run() {
                 NEXApplication.getInstance().getApplicationFrame().executeJavaScript("if (document.getElementById('launch-button')) document.getElementById(\"launch-button\").innerHTML = \"<i class='bi bi-check-lg'></i> RUNNING\";");
                 NEXApplication.getInstance().getInstanceManager().addRunningInstance(launcher.getGameProcess(), instance.getPath());
-                MinecraftLibrary.notifyState(instance.getPath(), "running");
                 if(NEXApplication.getInstance().getLocalSettings().minimizeApp()) {
                     NEXApplication.getInstance().getApplicationFrame().minimize();
                 }
@@ -112,11 +111,11 @@ public abstract class MinecraftLauncherHook {
             @Override
             public void run() {
                 NEXApplication.getInstance().getInstanceManager().removeRunningInstance(launcher.getGameProcess());
-                MinecraftLibrary.notifyState(instance.getPath(), "ready");
+                MinecraftLibrary.notifyState(instance.getPath(), MinecraftLibrary.state(instance.getPath()));
                 if(NEXApplication.getInstance().getApplicationFrame().getURL().contains("page=library")) {
                     NEXApplication.getInstance().getApplicationFrame().reload();
                 }
-                if(NEXApplication.getInstance().getLocalSettings().minimizeApp()) {
+                if(NEXApplication.getInstance().getLocalSettings().minimizeApp() && !NEXApplication.getInstance().getInstanceManager().hasRunningInstance(instance.getPath())) {
                     NEXApplication.getInstance().getApplicationFrame().setVisible(true);
                 }
                 for(String cmd: getInstance().getOnExitHook()) {
