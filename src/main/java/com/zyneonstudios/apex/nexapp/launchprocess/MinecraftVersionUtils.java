@@ -16,6 +16,9 @@ public class MinecraftVersionUtils {
                     return MinecraftVersionUtils.Type.VERY_OLD;
                 }
 
+                if (i == 20 && version.matches("20\\.(?:[5-9]|[1-9][0-9]+)(?:\\D.*)?")) {
+                    return MinecraftVersionUtils.Type.SEMI_NEW;
+                }
                 if (i < 21) {
                     return MinecraftVersionUtils.Type.OLD;
                 }

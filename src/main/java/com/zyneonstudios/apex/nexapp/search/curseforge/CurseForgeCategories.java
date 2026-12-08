@@ -14,7 +14,9 @@ public class CurseForgeCategories {
     private static HashMap<String, Integer> categoryIds = new HashMap<>();
 
     public static void init() {
-        JsonArray data = NEXApplication.getInstance().getFastGson().fromJson(CurseForgeIntegration.accessAPI("https://api.curseforge.com/v1/categories?gameId=432"), JsonObject.class).getAsJsonArray("data");
+        JsonObject response = NEXApplication.getInstance().getFastGson().fromJson(CurseForgeIntegration.accessAPI("https://api.curseforge.com/v1/categories?gameId=432"), JsonObject.class);
+        if (response == null || !response.has("data")) return;
+        JsonArray data = response.getAsJsonArray("data");
         for (JsonElement jsonElement : data) {
             JsonObject category = jsonElement.getAsJsonObject();
             categorySlugs.put(category.get("id").getAsInt(), category.get("slug").getAsString());

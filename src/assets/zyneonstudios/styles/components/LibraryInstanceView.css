@@ -1,0 +1,42 @@
+.instance-view {
+
+    .seperator {
+        width: 100%;
+        height: 1px;
+        background-color: var(--color-zinc-800);
+        border-top: 1px solid #ffffff25;
+    }
+
+    .instance-header {
+        background-size: cover;
+        background-position: center;
+
+        img {
+            backdrop-filter: blur(4px);
+        }
+    }
+
+    .instance-content {
+        min-height: calc(100% + 1px);
+    }
+
+    .instance-tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: .2rem;
+        padding: .35rem .65rem;
+        border-block: 1px solid #ffffff20;
+        background: var(--zyn-bg);
+    }
+
+    .instance-tabs button {
+        padding: .28rem .55rem;
+        border-radius: .35rem;
+        color: #bcbcc4;
+        cursor: pointer;
+        font: 500 .78rem/1.35 var(--sans);
+    }
+    .instance-tabs button:hover { color: white; background: var(--zyn-bg-item-alt); }
+    .instance-tabs button[aria-pressed="true"] { color: white; background: var(--zyn-bg-item); }
+    .instance-tabs button:focus-visible { outline: 2px solid #c4b5fd; }
+}

@@ -6,6 +6,7 @@ import com.zyneonstudios.apex.nexapp.main.NEXApplication;
 import java.io.File;
 import java.util.HashMap;
 import java.util.Objects;
+import java.util.LinkedHashMap;
 
 /**
  * LocalInstanceManager is responsible for managing local instances of the application.
@@ -30,7 +31,7 @@ public class LocalInstanceManager {
      * If the instance directory does not exist, it attempts to create it.
      * If the directory is not a valid directory, it throws a RuntimeException.
      */
-    public void reload() {
+    public synchronized void reload() {
         instances = new HashMap<>();
         File instancePath = new File(NEXApplication.getInstance().getLocalSettings().getDefaultMinecraftPath());
         if(!instancePath.exists()) {
@@ -75,7 +76,6 @@ public class LocalInstanceManager {
                         java.util.LinkedHashMap::new
                 ));
 
-        System.gc();
     }
 
 
@@ -86,8 +86,8 @@ public class LocalInstanceManager {
      *         This method returns all instances currently managed by the manager.
      *         If no instances are present, it returns an empty HashMap.
      */
-    public HashMap<String, LocalInstance> getInstances() {
-        return instances;
+    public synchronized HashMap<String, LocalInstance> getInstances() {
+        return new LinkedHashMap<>(instances);
     }
 
     /**
@@ -98,7 +98,7 @@ public class LocalInstanceManager {
      *                  If the provided instances contain paths that already exist in the manager,
      *                  those instances will be replaced.
      */
-    public void setInstances(HashMap<String, LocalInstance> instances) {
+    public synchronized void setInstances(HashMap<String, LocalInstance> instances) {
         this.instances = instances;
     }
 
@@ -112,7 +112,11 @@ public class LocalInstanceManager {
      *                   If the identifier is not found, it will return null.
      * @return The LocalInstance object if found, otherwise null.
      */
-    public LocalInstance getInstance(String identifier) {
+    public synchronized LocalInstance getInstanceByKey(String key) {
+        return instances.values().stream().filter(i -> i.getKey().equals(key)).findFirst().orElse(null);
+    }
+
+    public synchronized LocalInstance getInstance(String identifier) {
         if (instances.containsKey(identifier)) {
             return instances.get(identifier);
         }
@@ -142,7 +146,7 @@ public class LocalInstanceManager {
      *                 This method checks for the uniqueness of the instance's path.
      * @return true if the instance was added successfully, false if the path already exists.
      */
-    public boolean addInstance(LocalInstance instance) {
+    public synchronized boolean addInstance(LocalInstance instance) {
         if (!instances.containsKey(instance.getPath())) {
             instances.put(instance.getPath(), instance);
             reload();
@@ -158,7 +162,7 @@ public class LocalInstanceManager {
      *             If the path exists in the manager, it will be removed.
      * @return true if the instance was removed successfully, false if the path does not exist.
      */
-    public boolean removeInstance(String path) {
+    public synchronized boolean removeInstance(String path) {
         if (instances.containsKey(path)) {
             instances.remove(path);
             reload();
@@ -177,15 +181,15 @@ public class LocalInstanceManager {
         return instanceStorage;
     }
 
-    public void addRunningInstance(Process gameProcess, String identifier) {
+    public synchronized void addRunningInstance(Process gameProcess, String identifier) {
         runningInstances.put(gameProcess, identifier);
     }
 
-    public void removeRunningInstance(Process gameProcess) {
+    public synchronized void removeRunningInstance(Process gameProcess) {
         runningInstances.remove(gameProcess);
     }
 
-    public boolean hasRunningInstance(String identifier) {
+    public synchronized boolean hasRunningInstance(String identifier) {
         return runningInstances.containsValue(identifier);
     }
 }

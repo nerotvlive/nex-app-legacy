@@ -25,7 +25,8 @@ public class DiscordRichPresence {
         }
     }
 
-    public static void startRPC() {
+    public static synchronized void startRPC() {
+        if (discordThread != null && discordThread.isAlive()) return;
         try {
             init();
             String applicationId = "1407342863204880639";
@@ -42,21 +43,29 @@ public class DiscordRichPresence {
                     try {
                         Thread.sleep(2000);
                     } catch (InterruptedException ignored) {
+                        Thread.currentThread().interrupt();
                     }
                 }
             }, "RPC-Callback-Handler");
+            discordThread.setDaemon(true);
             discordThread.start();
-        } catch (Exception e) {
+        } catch (Exception | LinkageError e) {
             NEXApplication.getLogger().err("Failed to start Discord Rich Presence: "+e.getMessage());
         }
     }
 
-    public static void stopRPC() {
+    public static synchronized void stopRPC() {
+        if (discordThread == null) return;
         try {
-            discordRPC.Discord_Shutdown();
             discordThread.interrupt();
+            discordThread.join(2500);
+            discordRPC.Discord_Shutdown();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } finally {
             discordThread = null;
-        } catch (Exception ignored) {}
+            presence = null;
+        }
     }
 
     public static void setDetails(String details) {

@@ -6,17 +6,18 @@
 
     <groupId>com.zyneonstudios.apex</groupId>
     <artifactId>nex-app-legacy</artifactId>
-    <version>3.1.1</version>
+    <version>3.2.0</version>
 
     <properties>
         <maven.compiler.source>25</maven.compiler.source>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <nexus.name>Praeparatio Ultima</nexus.name>
+        <nexus.name>Vale Dolorosum</nexus.name>
         <nexus.type>stable</nexus.type>
         <app.mainClass>com.zyneonstudios.apex.nexapp.Main</app.mainClass>
+        <desktop.args>--debug</desktop.args>
         <app.name>NEX App (Legacy)</app.name>
         <app.vendor>Zyneon Apex</app.vendor>
-        <app.version.jpackage>${version}</app.version.jpackage>
+        <app.version.jpackage>${project.version}</app.version.jpackage>
     </properties>
 
     <repositories>
@@ -141,15 +142,73 @@
             <resource>
                 <directory>src/main/resources</directory>
                 <filtering>true</filtering>
+                <includes><include>nexus.json</include></includes>
+            </resource>
+            <resource>
+                <directory>src/main/resources</directory>
+                <filtering>false</filtering>
+                <excludes>
+                    <exclude>nexus.json</exclude>
+                    <exclude>html.zip</exclude>
+                </excludes>
+            </resource>
+            <resource>
+                <directory>dist</directory>
+                <targetPath>static</targetPath>
+                <filtering>false</filtering>
             </resource>
         </resources>
         <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-antrun-plugin</artifactId>
+                <version>3.2.0</version>
+                <executions>
+                    <execution>
+                        <id>build-webview</id>
+                        <phase>generate-resources</phase>
+                        <goals><goal>run</goal></goals>
+                        <configuration>
+                            <target>
+                                <condition property="pnpm.bin" value="pnpm.cmd" else="pnpm"><os family="windows"/></condition>
+                                <exec executable="${pnpm.bin}" dir="${project.basedir}" failonerror="true">
+                                    <arg value="install"/><arg value="--frozen-lockfile"/>
+                                </exec>
+                                <exec executable="${pnpm.bin}" dir="${project.basedir}" failonerror="true">
+                                    <arg value="run"/><arg value="build"/>
+                                </exec>
+                                <delete dir="${project.build.outputDirectory}/static"/>
+                                <delete file="${project.build.outputDirectory}/html.zip"/>
+                            </target>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>desktop</id>
+                        <goals><goal>run</goal></goals>
+                        <configuration>
+                            <target>
+                                <condition property="desktop.awt.options" else=""
+                                           value="--add-opens=java.desktop/sun.lwawt=ALL-UNNAMED --add-opens=java.desktop/sun.lwawt.macosx=ALL-UNNAMED --add-exports=java.desktop/sun.lwawt=ALL-UNNAMED --add-exports=java.desktop/sun.lwawt.macosx=ALL-UNNAMED">
+                                    <os family="mac"/>
+                                </condition>
+                                <java classname="${app.mainClass}" fork="true" failonerror="true">
+                                    <classpath refid="maven.runtime.classpath"/>
+                                    <jvmarg value="--enable-native-access=ALL-UNNAMED"/>
+                                    <jvmarg line="${desktop.awt.options}"/>
+                                    <arg line="${desktop.args}"/>
+                                </java>
+                            </target>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
                 <version>3.14.1</version>
                 <configuration>
                     <source>${maven.compiler.source}</source>
+                    <parameters>true</parameters>
                     <target>${maven.compiler.source}</target>
                 </configuration>
             </plugin>
@@ -245,9 +304,42 @@
                 <plugins>
                     <plugin>
                         <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-resources-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>stage-desktop-jar</id>
+                                <phase>package</phase>
+                                <goals><goal>copy-resources</goal></goals>
+                                <configuration>
+                                    <outputDirectory>${project.build.directory}/jpackage-input</outputDirectory>
+                                    <resources><resource>
+                                        <directory>${project.build.directory}</directory>
+                                        <includes><include>${project.build.finalName}.jar</include></includes>
+                                        <filtering>false</filtering>
+                                    </resource></resources>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
                         <artifactId>maven-antrun-plugin</artifactId>
                         <version>3.2.0</version>
                         <executions>
+                            <execution>
+                                <id>prepare-desktop-image</id>
+                                <phase>prepare-package</phase>
+                                <goals><goal>run</goal></goals>
+                                <configuration>
+                                    <target>
+                                        <delete dir="${project.build.directory}/jpackage-input"/>
+                                        <attrib readonly="false">
+                                            <fileset dir="${project.build.directory}/NEX App (Legacy)" erroronmissingdir="false"/>
+                                        </attrib>
+                                        <delete dir="${project.build.directory}/NEX App (Legacy)"/>
+                                    </target>
+                                </configuration>
+                            </execution>
                             <execution>
                                 <id>remove-read-only-for-clean</id>
                                 <phase>pre-clean</phase>
@@ -341,14 +433,14 @@
                                     <goal>jpackage</goal>
                                 </goals>
                                 <configuration>
-                                    <input>${project.build.directory}</input>
+                                    <input>${project.build.directory}/jpackage-input</input>
                                     <destination>${project.build.directory}</destination>
                                     <name>${app.name}</name>
                                     <appVersion>${app.version.jpackage}</appVersion>
                                     <vendor>${app.vendor}</vendor>
                                     <mainJar>${project.build.finalName}.jar</mainJar>
                                     <mainClass>${app.mainClass}</mainClass>
-                                    <icon>${project.basedir}/src/main/html/favicon.ico</icon>
+                                    <icon>${project.basedir}/src/main/resources/icon.ico</icon>
                                     <type>APP_IMAGE</type>
                                 </configuration>
                             </execution>

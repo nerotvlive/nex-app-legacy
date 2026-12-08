@@ -1,0 +1,55 @@
+.menuview {
+    position: relative;
+    isolation: isolate;
+    height: 100%;
+    max-width: 100%;
+    overflow: hidden;
+    background: #1c1c1e;
+}
+
+.menuview > .menu {
+    flex: 0 0 14rem;
+    width: 14rem;
+    min-height: 0;
+    overflow: hidden auto;
+    border-right: 1px solid #ffffff25;
+    background: var(--zyn-bg);
+    box-shadow: 0 0 .75rem #0005;
+    white-space: nowrap;
+    font-size: .9rem;
+}
+
+.menuview > .menu.disabled { display: none; }
+.menuview > .content { min-width: 0; min-height: 0; overflow: auto; background: #ffffff05; }
+.menuview .menu-opener { position: absolute; z-index: 12; top: .5rem; left: .55rem; }
+.menuview .menu hr { color: var(--color-zinc-800); margin: .334rem 0; }
+.menuview .menu option { background: var(--zyn-bg-item); color: white; }
+
+.menuview .menu :is(button, a, select, input[type="text"], input[type="search"]) {
+    appearance: none;
+    background: var(--zyn-bg-item-alt);
+    text-align: left;
+    padding: .334rem .5rem;
+    border-radius: .4rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-height: 2.1rem;
+    max-height: 2.1rem;
+    transition: background-color .15s, color .15s;
+}
+.menuview .menu :is(button, a, select):hover { background: var(--zyn-bg-item); cursor: pointer; }
+.menuview .menu :is(input[type="text"], input[type="search"]):hover { background: var(--zyn-bg-item); }
+.menuview .menu :is(button, a, input, select):focus-visible { outline: 2px solid #c4b5fd; outline-offset: -2px; }
+.menuview .menu :is(button, a).active { background: #f4f4f5; color: #18181b; }
+.menuview .menu :disabled { opacity: .55; cursor: default; }
+.menuview .menu-backdrop { position: absolute; inset: 0; z-index: 21; background: #0007; }
+
+@media (max-width: 760px) {
+    .menuview > .menu {
+        position: absolute;
+        inset: 0 auto 0 0;
+        z-index: 22;
+        width: min(16rem, 90%);
+    }
+}

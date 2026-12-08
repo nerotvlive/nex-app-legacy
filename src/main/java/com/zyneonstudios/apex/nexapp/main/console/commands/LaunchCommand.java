@@ -7,6 +7,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.Arrays;
+import com.zyneonstudios.apex.nexapp.launchprocess.InstanceLaunchService;
 
 public class LaunchCommand extends NexusConsoleCommand {
 
@@ -21,9 +22,14 @@ public class LaunchCommand extends NexusConsoleCommand {
     public boolean run(String[] args) {
         if(args.length>0) {
             String identifier = Arrays.toString(args).replace("[","").replace("]","").replace(", "," ");
-            if(searchInstance(identifier)!=null) {
-                NEXApplication.getInstance().getApplicationFrame().executeJavaScript("connector(\"library.start."+searchInstance(identifier).getPath()+"\");");
-                return true;
+            var instance = searchInstance(identifier);
+            if (instance != null) {
+                try {
+                    InstanceLaunchService.start(instance);
+                    return true;
+                } catch (IllegalStateException e) {
+                    NEXApplication.getLogger().err(e.getMessage());
+                }
             } else {
                 NEXApplication.getLogger().err("Instance not found: "+identifier);
             }

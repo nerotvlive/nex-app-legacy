@@ -31,6 +31,20 @@ Download modpacks from CurseForge, Modrinth and NEX (our platform)
 
 ###### This README is work in progress...
 
+### Build and run from source
+
+Install JDK 25, Maven, Node.js 22.12 or newer and pnpm 12. Run these commands from the repository root.
+
+```sh
+mvn compile antrun:run@desktop
+```
+
+Maven installs the locked frontend dependencies, type-checks and builds the Vue UI, and serves the bundled assets from the desktop app's local Spring server. The desktop goal starts the development app in debug mode. To produce the runnable JAR and, on Windows, the application image, run `mvn package`. The output is under `target/`.
+
+For frontend hot reload, start the desktop backend and run `pnpm dev` in a second terminal. Open `http://localhost:5278`. Set `NEX_API_URL` before starting Vite if the backend selected a different port from 8094.
+
+CurseForge requires a developer API key. Set the environment variable `CURSEFORGE_API_KEY` for the desktop process or supply the existing Maven property `curseforge.token` in your local Maven settings. Microsoft sign-in uses the Maven property `nexapp.azure.clientid`.
+
 - - -
 
 ### Dependencies

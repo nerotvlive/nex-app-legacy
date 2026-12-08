@@ -6,170 +6,171 @@ import com.zyneonstudios.apex.nexapp.main.NEXApplication;
 import fr.theshark34.openlauncherlib.minecraft.AuthInfos;
 import live.nerotv.zyneon.auth.ZyneonAuth;
 
-import java.util.*;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
 public class MicrosoftAuthenticator {
 
-    private static AuthInfos authInfos = null;
-    private static ArrayList<String> authenticatedUUIDs;
+    private static final String ACTIVE_SERVICE = "ZNA||00||00";
+    private static final String TOKEN_SERVICE = "ZNA||01||00";
+    private static final String IDS = "data.authentication.uuids";
+    private static final String NAMES = "data.authentication.names.";
+    private static volatile AuthInfos authInfos;
+    private static List<String> authenticatedUUIDs;
+    private static String notice;
 
-    public static void startLogin(boolean save) {
-        showOverlay(false);
-
-        try {
-            setAuthInfos(ZyneonAuth.getAuthInfos(), save);
-        } catch (Exception exception) {
-            NEXApplication.getLogger().printErr("NEX","AUTHENTICATION","Couldn't fetch the Microsoft token.",exception.getMessage(), exception.getStackTrace());
+    public static synchronized void init() {
+        if (authenticatedUUIDs != null) return;
+        var data = NEXApplication.getInstance().getData();
+        data.ensure(IDS, new JsonArray());
+        authenticatedUUIDs = new ArrayList<>();
+        if (data.get(IDS) instanceof List<?> ids) {
+            for (Object id : ids) {
+                if (id instanceof String value && decode(value) != null) authenticatedUUIDs.add(value);
+            }
         }
-
-        refreshBrowser();
     }
 
-    public static void refresh(String token, boolean save) {
-        showOverlay(true);
-
+    public static synchronized void restoreSession() {
+        init();
+        if (authInfos != null || authenticatedUUIDs.isEmpty()) return;
         try {
-            setAuthInfos(ZyneonAuth.getAuthInfos(token), save);
-        } catch (Exception exception) {
-            NEXApplication.getLogger().printErr("NEX","AUTHENTICATION","Couldn't refresh the Microsoft token.",exception.getMessage(), exception.getStackTrace());
+            String id = Keytar.getInstance().getPassword(ACTIVE_SERVICE, "0");
+            if (authenticatedUUIDs.contains(id) && !switchAccount(decode(id))) {
+                notice = "The saved session expired. Sign in again to play.";
+            }
+        } catch (Exception | LinkageError e) {
+            notice = "The saved session could not be restored. Sign in again to play.";
         }
-
-        refreshBrowser();
     }
 
-    private static void setAuthInfos(HashMap<ZyneonAuth.AuthInfo, String> authData, boolean save) {
-        authInfos = new AuthInfos(authData.get(ZyneonAuth.AuthInfo.USERNAME), authData.get(ZyneonAuth.AuthInfo.ACCESS_TOKEN), authData.get(ZyneonAuth.AuthInfo.UUID));
+    public static synchronized boolean startLogin(boolean save) {
+        try {
+            return accept(ZyneonAuth.getAuthInfos(), save);
+        } catch (Exception | LinkageError e) {
+            return false;
+        }
+    }
+
+    public static synchronized boolean refresh(String token, boolean save) {
+        try {
+            return accept(ZyneonAuth.getAuthInfos(token), save);
+        } catch (Exception | LinkageError e) {
+            return false;
+        }
+    }
+
+    public static synchronized boolean switchAccount(String uuid) {
+        init();
+        if (uuid == null || !authenticatedUUIDs.contains(encode(uuid))) return false;
+        try {
+            String token = decode(Keytar.getInstance().getPassword(TOKEN_SERVICE, encode(uuid) + "_0"));
+            return token != null && refresh(token, true);
+        } catch (Exception | LinkageError e) {
+            return false;
+        }
+    }
+
+    private static boolean accept(Map<ZyneonAuth.AuthInfo, String> data, boolean save) {
+        if (data == null) return false;
+        String uuid = data.get(ZyneonAuth.AuthInfo.UUID);
+        String username = data.get(ZyneonAuth.AuthInfo.USERNAME);
+        String access = data.get(ZyneonAuth.AuthInfo.ACCESS_TOKEN);
+        if (uuid == null || uuid.isBlank() || username == null || username.isBlank() || access == null || access.isBlank()) return false;
+        init();
+        authInfos = new AuthInfos(username, access, uuid);
         NEXApplication.setAuthInfos(authInfos);
-        if(save) {
-            save(authData);
-        }
-    }
-
-    private static void save(HashMap<ZyneonAuth.AuthInfo, String> authData) {
-        try {
-            String UUID = Base64.getEncoder().encodeToString(authData.get(ZyneonAuth.AuthInfo.UUID).getBytes());
-            String token = Base64.getEncoder().encodeToString(authData.get(ZyneonAuth.AuthInfo.REFRESH_TOKEN).getBytes());
-            Keytar.getInstance().setPassword("ZNA||00||00","0",UUID);
-            Keytar.getInstance().setPassword("ZNA||01||00",UUID+"_0",token);
-            NEXApplication.getInstance().getData().ensure("data.authentication.uuids",new JsonArray());
-            if(!authenticatedUUIDs.contains(UUID)) {
-                authenticatedUUIDs.add(UUID);
+        notice = null;
+        if (save) {
+            try {
+                String id = encode(uuid);
+                String token = data.get(ZyneonAuth.AuthInfo.REFRESH_TOKEN);
+                Keytar.getInstance().setPassword(TOKEN_SERVICE, id + "_0", encode(token));
+                Keytar.getInstance().setPassword(ACTIVE_SERVICE, "0", id);
+                if (!authenticatedUUIDs.contains(id)) authenticatedUUIDs.add(id);
+                var storage = NEXApplication.getInstance().getData();
+                storage.set(IDS, authenticatedUUIDs);
+                storage.set(NAMES + id, encode(username));
+            } catch (Exception | LinkageError e) {
+                notice = "Signed in for this session. The account could not be saved to the system keychain.";
             }
-            NEXApplication.getInstance().getData().set("data.authentication.uuids",authenticatedUUIDs);
-            NEXApplication.getInstance().getData().set("data.authentication.names."+UUID,Base64.getEncoder().encodeToString(getUsername().getBytes()));
-        } catch (Exception e) {
-            NEXApplication.getLogger().printErr("NEX","AUTHENTICATION","Couldn't save credentials.",e.getMessage(), e.getStackTrace());
         }
+        return true;
     }
 
-    public static void logout() {
-        showOverlay(true);
-        logout(authInfos.getUuid());
+    public static synchronized void logout() {
+        if (authInfos != null) logout(authInfos.getUuid());
     }
 
-    public static void logout(String decryptedUUID) {
-        showOverlay(true);
-        try {
-            String encryptedUUID = Base64.getEncoder().encodeToString(decryptedUUID.getBytes());
-            Keytar.getInstance().deletePassword("ZNA||00||00","0");
-            Keytar.getInstance().deletePassword("ZNA||01||00",encryptedUUID+"_0");
-            NEXApplication.getInstance().getData().ensure("data.authentication.uuids",new JsonArray());
-            if(authenticatedUUIDs.contains(encryptedUUID)) {
-                authenticatedUUIDs.remove(encryptedUUID);
-                NEXApplication.getInstance().getData().set("data.authentication.uuids",authenticatedUUIDs);
+    public static synchronized boolean logout(String uuid) {
+        init();
+        boolean active = Objects.equals(getUUID(), uuid);
+        String id = encode(uuid);
+        boolean saved = authenticatedUUIDs.contains(id);
+        if (!active && !saved) return false;
+        if (saved) {
+            try {
+                if (id.equals(Keytar.getInstance().getPassword(ACTIVE_SERVICE, "0"))) {
+                    Keytar.getInstance().deletePassword(ACTIVE_SERVICE, "0");
+                }
+                Keytar.getInstance().deletePassword(TOKEN_SERVICE, id + "_0");
+                authenticatedUUIDs.remove(id);
+                var storage = NEXApplication.getInstance().getData();
+                storage.set(IDS, authenticatedUUIDs);
+                storage.delete(NAMES + id);
+            } catch (Exception | LinkageError e) {
+                return false;
             }
-            NEXApplication.getInstance().getData().delete("data.authentication.names."+encryptedUUID);
-        } catch (Exception e) {
-            NEXApplication.getLogger().printErr("NEX","AUTHENTICATION","Couldn't delete credentials.",e.getMessage(), e.getStackTrace());
         }
-
-        if(Objects.equals(getUUID(), decryptedUUID)) {
+        notice = null;
+        if (active) {
             authInfos = null;
             NEXApplication.setAuthInfos(null);
-        }
-
-        refreshBrowser();
-
-        if(authInfos == null) {
-            if (!authenticatedUUIDs.isEmpty()) {
-                try {
-                    refresh(new String(Base64.getDecoder().decode(Keytar.getInstance().getPassword("ZNA||01||00", authenticatedUUIDs.getFirst() + "_0"))), true);
-                } catch (Exception e) {
-                    NEXApplication.getLogger().printErr("NEX", "AUTHENTICATION", "Couldn't refresh the Microsoft token.", e.getMessage(), e.getStackTrace());
-                }
+            if (!authenticatedUUIDs.isEmpty() && !switchAccount(decode(authenticatedUUIDs.getFirst()))) {
+                notice = "Signed out. Select another saved account or sign in again.";
             }
         }
+        return true;
     }
 
-    public static String getUUID() {
-        if(authInfos!=null) {
-            return authInfos.getUuid();
-        }
-        return null;
-    }
+    public static synchronized String getNotice() { return notice; }
+    public static String getUUID() { var info = authInfos; return info == null ? null : info.getUuid(); }
+    public static String getUsername() { var info = authInfos; return info == null ? null : info.getUsername(); }
+    public static boolean isLoggedIn() { return authInfos != null; }
 
-    public static String getUsername() {
-        if(authInfos!=null) {
-            return authInfos.getUsername();
-        }
-        return null;
-    }
-
-    public static boolean isLoggedIn() {
-        return authInfos != null;
-    }
-
-    public static void init() {
-        NEXApplication.getInstance().getData().ensure("data.authentication.uuids",new JsonArray());
-        authenticatedUUIDs = (ArrayList<String>) NEXApplication.getInstance().getData().get("data.authentication.uuids");
-    }
-
-    public static List<String> getAuthenticatedUUIDs() {
+    public static synchronized List<String> getAuthenticatedUUIDs() {
+        init();
         return List.copyOf(authenticatedUUIDs);
     }
 
-    public static String getAuthenticatedUsername(String UUID) {
-        if(authenticatedUUIDs.contains(UUID)) {
-            return NEXApplication.getInstance().getData().getString("data.authentication.names."+UUID);
-        }
-        return null;
+    public static synchronized String getAuthenticatedUsername(String id) {
+        init();
+        return authenticatedUUIDs.contains(id) ? NEXApplication.getInstance().getData().getString(NAMES + id) : null;
     }
 
-    public static List<String> getDecryptedAuthenticatedUUIDs() {
-        ArrayList<String> decryptedUUIDs = new ArrayList<>();
-        for(String s:authenticatedUUIDs) {
-            decryptedUUIDs.add(new String(Base64.getDecoder().decode(s)));
-        }
-        return decryptedUUIDs;
+    public static synchronized List<String> getDecryptedAuthenticatedUUIDs() {
+        return getAuthenticatedUUIDs().stream().map(MicrosoftAuthenticator::decode).toList();
     }
 
-    public static String getDecryptedAuthenticatedUsername(String UUID) {
-        String name = null;
-        if(authenticatedUUIDs.contains(UUID)) {
-            name = NEXApplication.getInstance().getData().getString("data.authentication.names."+UUID);
-        } else if(authenticatedUUIDs.contains(Base64.getEncoder().encodeToString(UUID.getBytes()))) {
-            UUID = Base64.getEncoder().encodeToString(UUID.getBytes());
-            name = NEXApplication.getInstance().getData().getString("data.authentication.names."+UUID);
-        }
-        return new String(Base64.getDecoder().decode(name));
+    public static synchronized String getDecryptedAuthenticatedUsername(String uuid) {
+        init();
+        String id = authenticatedUUIDs.contains(uuid) ? uuid : encode(uuid);
+        return Objects.requireNonNullElse(decode(getAuthenticatedUsername(id)), uuid);
     }
 
-    private static void refreshBrowser() {
-        if(NEXApplication.getInstance().getApplicationFrame() != null) {
-            if(NEXApplication.getInstance().getApplicationFrame().getURL().contains("page=settings")) {
-                NEXApplication.getInstance().getApplicationFrame().loadURL(NEXApplication.getInstance().getBaseUrl()+"?page=settings.html&st=account-settings&app=true");
-            } else if(NEXApplication.getInstance().getApplicationFrame().getURL().contains("page=library")|| NEXApplication.getInstance().getApplicationFrame().getURL().contains("page=login")) {
-                NEXApplication.getInstance().getApplicationFrame().reload();
-            }
-        }
+    private static String encode(String value) {
+        return Base64.getEncoder().encodeToString(value.getBytes(StandardCharsets.UTF_8));
     }
 
-    private static void showOverlay(boolean pleaseWait) {
-        if(NEXApplication.getInstance().getApplicationFrame()!=null) {
-            if(pleaseWait) {
-                NEXApplication.getInstance().getApplicationFrame().executeJavaScript("document.getElementById('login-overlay').innerText = 'Please wait...';");
-            }
-            NEXApplication.getInstance().getApplicationFrame().executeJavaScript("document.getElementById('login-overlay').classList.add('active');");
+    private static String decode(String value) {
+        try {
+            return value == null ? null : new String(Base64.getDecoder().decode(value), StandardCharsets.UTF_8);
+        } catch (IllegalArgumentException e) {
+            return null;
         }
     }
 }

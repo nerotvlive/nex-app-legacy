@@ -3,7 +3,6 @@ package com.zyneonstudios.apex.nexapp.main.console.commands;
 import com.zyneonstudios.apex.nexapp.main.NEXApplication;
 import com.zyneonstudios.apex.nexapp.main.console.NexusConsoleCommand;
 
-import java.util.Arrays;
 
 public class GetCommand extends NexusConsoleCommand {
 
@@ -15,8 +14,9 @@ public class GetCommand extends NexusConsoleCommand {
     @Override
     public boolean run(String[] args) {
         if(args.length>0) {
-            String query = Arrays.toString(args).replace("[", "").replace("]", "").replace(", ", " ");
-            NEXApplication.getInstance().getApplicationFrame().executeJavaScript("loadPage('discover.html',false,\"&dt=search&q=" + query + "\");");
+            String query = java.net.URLEncoder.encode(String.join(" ", args), java.nio.charset.StandardCharsets.UTF_8);
+            var app = NEXApplication.getInstance();
+            app.getApplicationFrame().loadURL(app.getBaseUrl() + "search?q=" + query);
             return true;
         }
         NEXApplication.getLogger().err("Syntax error: get <identifier>");

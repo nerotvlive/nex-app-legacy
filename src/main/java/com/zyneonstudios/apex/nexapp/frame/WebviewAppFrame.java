@@ -12,41 +12,34 @@ import java.util.concurrent.CompletableFuture;
 
 public class WebviewAppFrame implements AppFrame {
 
-    private final AsyncConnectorListener connectorListener;
+    private final AsyncConnectorListener connectorListener = new AsyncConnectorListener();
     private Webview webview;
-    private String url;
+    private volatile String url;
 
     public WebviewAppFrame(String url) throws Exception {
-        try {
-            this.url = url;
-            Thread.ofPlatform().start(() -> {
-                try {
-                    this.webview = Webview.builder()
-                            .title("NEX App")
-                            .minSize(1024, 576)
-                            .width(1280)
-                            .height(720)
-                            .enableDeveloperTools(Main.getLogger().isDebugging())
-                            .navigate(url)
-                            .borderless(true,true)
-                            .transparent(true)
-                            .build();
+        this.url = url;
+        var ready = new CompletableFuture<Void>();
+        Thread.ofPlatform().name("nex-webview").start(() -> {
+            try {
+                webview = Webview.builder().title("NEX App").minSize(1024, 576)
+                        .width(1280).height(720).enableDeveloperTools(Main.getLogger().isDebugging())
+                        .borderless(true, true).transparent(true).build();
+                initWindowControls();
+                initBindings();
+                initIcon();
+                webview.navigate(url);
+                ready.complete(null);
+                webview.run();
+                NEXApplication.stop(0);
+            } catch (Throwable ex) {
+                if (!ready.completeExceptionally(ex)) Main.getLogger().err("Native webview stopped: " + ex);
+            }
+        });
+        ready.get();
+    }
 
-                    initWindowControls();
-                    initBindings();
-                    initIcon();
-
-                    this.webview.run();
-
-                    NEXApplication.stop(0);
-                } catch (Throwable e) {
-                    throw new RuntimeException("Failed to build or launch native webview", e);
-                }
-            });
-        } catch (Exception e) {
-            throw new Exception("Could not open native webview frame: "+ e);
-        }
-        connectorListener = new AsyncConnectorListener();
+    private String argument(String args) {
+        return com.google.gson.JsonParser.parseString(args).getAsJsonArray().get(0).getAsString();
     }
 
     private void initIcon() {
@@ -68,13 +61,13 @@ public class WebviewAppFrame implements AppFrame {
     }
 
     private void initWindowControls() {
-        this.webview.bind("resolve", (s) -> {
-            CompletableFuture.runAsync(()->{
-                String r = s.replace("[\"","").replace("\"]","");
-                connectorListener.resolveMessage(r);
+        if (NEXApplication.getInstance().usesCustomUi()) {
+            webview.bind("resolve", args -> {
+                String message = argument(args);
+                CompletableFuture.runAsync(() -> connectorListener.resolveMessage(message));
+                return null;
             });
-            return null;
-        });
+        }
 
         this.webview.bind("startWindowDrag", (s) -> {
             this.webview.startWindowDrag();
@@ -150,29 +143,23 @@ public class WebviewAppFrame implements AppFrame {
     }
 
     private void initBindings() {
-        webview.bind("getUrl", href -> {
-            href = href.replace("[\"","").replace("\"]","");
-            this.url = href;
+        webview.bind("getUrl", args -> {
+            String location = argument(args);
+            if (com.zyneonstudios.apex.nexapp.web.RootController.isAllowedRequest(location)) url = location;
             return null;
         });
-
-        this.webview.bind("openUrl", (args) -> {
-            if (args != null && !args.isBlank()) {
-                String cleanUrl = args.replaceAll("[\\[\\]\"]", "").trim();
-                Thread.ofPlatform().start(() -> {
+        webview.bind("openUrl", args -> {
+            try {
+                var uri = com.zyneonstudios.apex.nexapp.web.WindowController.externalLink(argument(args));
+                Thread.startVirtualThread(() -> {
                     try {
-                        String os = System.getProperty("os.name").toLowerCase();
-                        if (os.contains("win")) {
-                            new ProcessBuilder("rundll32", "url.dll,FileProtocolHandler", cleanUrl).start();
-                        } else if (os.contains("mac")) {
-                            new ProcessBuilder("open", cleanUrl).start();
-                        } else {
-                            new ProcessBuilder("xdg-open", cleanUrl).start();
-                        }
-                    } catch (IOException e) {
-                        System.err.println("[openUrl] Error: " + e.getMessage());
+                        java.awt.Desktop.getDesktop().browse(uri);
+                    } catch (Exception ex) {
+                        Main.getLogger().err("Could not open link: " + ex.getMessage());
                     }
                 });
+            } catch (IllegalArgumentException ex) {
+                Main.getLogger().err("Invalid external link");
             }
             return null;
         });

@@ -2,6 +2,7 @@ package com.zyneonstudios.apex.nexapp.main;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.Map;
 
 public class ApplicationSettings {
 
@@ -25,6 +26,8 @@ public class ApplicationSettings {
     private int defaultMinecraftMemory = 2048;
     private ArrayList<String> defaultMinecraftJVMArgs = new ArrayList<>();
     private ArrayList<String> defaultMinecraftEnvArgs = new ArrayList<>();
+    private volatile Map<String, String> defaultMinecraftEnvironment = Map.of();
+    private volatile String defaultMinecraftJavaVersion = "auto";
     private ArrayList<String> defaultMinecraftPreLaunchCommands = new ArrayList<>();
     private ArrayList<String> defaultMinecraftOnLaunchCommands = new ArrayList<>();
     private ArrayList<String> defaultMinecraftOnExitCommands = new ArrayList<>();
@@ -229,6 +232,24 @@ public class ApplicationSettings {
 
     public ArrayList<String> getDefaultMinecraftEnvArgs() {
         return defaultMinecraftEnvArgs;
+    }
+
+    public Map<String, String> getDefaultMinecraftEnvironment() {
+        return defaultMinecraftEnvironment;
+    }
+
+    public String getDefaultMinecraftJavaVersion() {
+        return defaultMinecraftJavaVersion;
+    }
+
+    public void setDefaultMinecraftJavaVersion(String javaVersion) {
+        defaultMinecraftJavaVersion = javaVersion;
+        NEXApplication.getInstance().getSettings().set("settings.minecraft.javaVersion", javaVersion);
+    }
+
+    public void setDefaultMinecraftEnvironment(Map<String, String> environment) {
+        defaultMinecraftEnvironment = Map.copyOf(environment);
+        NEXApplication.getInstance().getSettings().set("settings.minecraft.environment", defaultMinecraftEnvironment);
     }
 
     public ArrayList<String> getDefaultMinecraftPreLaunchCommands() {

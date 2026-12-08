@@ -15,6 +15,7 @@ import java.io.File;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Objects;
+import java.util.Map;
 
 public class VanillaLauncher implements MinecraftLauncher {
 
@@ -26,6 +27,8 @@ public class VanillaLauncher implements MinecraftLauncher {
     private String minecraftVersion;
     private String[] args;
     private String[] envArgs;
+    private String javaVersion;
+    private Map<String, String> environment = Map.of();
     private VanillaInstaller installer;
     private NoFramework framework;
     private Process gameProcess;
@@ -245,6 +248,27 @@ public class VanillaLauncher implements MinecraftLauncher {
         return this;
     }
 
+    public void withRuntime(String javaVersion, Map<String, String> environment) {
+        this.javaVersion = javaVersion;
+        this.environment = Map.copyOf(environment);
+    }
+
+    protected void prepareGameProcess() {
+        JavaUtilities.setJava(javaVersion == null
+                ? JavaUtilities.defaultMajor(MinecraftVersionUtils.getType(getMinecraftVersion())) : javaVersion);
+        if (!environment.isEmpty()) {
+            var previousCallback = getFramework().getLastCallback();
+            getFramework().setLastCallback(external -> {
+                if (previousCallback != null) previousCallback.accept(external);
+                var previousEvent = external.getLaunchingEvent();
+                external.setLaunchingEvent(process -> {
+                    if (previousEvent != null) previousEvent.onLaunching(process);
+                    process.environment().putAll(environment);
+                });
+            });
+        }
+    }
+
     @Override
     public boolean launch() {
         if(installer == null) {
@@ -272,7 +296,7 @@ public class VanillaLauncher implements MinecraftLauncher {
                         }
                     }
                 }
-                JavaUtilities.setJava(MinecraftVersionUtils.getType(minecraftVersion));
+                prepareGameProcess();
                 try {
                     this.gameProcess = this.framework.launch(minecraftVersion, null, NoFramework.ModLoader.VANILLA);
                     this.postLaunchHook.run();

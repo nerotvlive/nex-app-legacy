@@ -106,7 +106,7 @@ public class LegacyAppFrame extends NexusWebFrame implements ComponentListener, 
         getMaximizeButton().setVisible(false);
         setMinimumSize(minSize);
         addComponentListener(this);
-        setAsyncWebFrameConnectorEvent(new AsyncWebFrameConnectorEvent(this,null) {
+        if (NEXApplication.getInstance().usesCustomUi()) setAsyncWebFrameConnectorEvent(new AsyncWebFrameConnectorEvent(this,null) {
             @Override
             protected void resolveMessage(String s) {
                 connectorListener.resolveMessage(s);
@@ -372,7 +372,7 @@ public class LegacyAppFrame extends NexusWebFrame implements ComponentListener, 
                 Dimension screenSize = Toolkit.getDefaultToolkit().getScreenSize();
                 setSize((int)(screenSize.getWidth()/1.5), (int)(screenSize.getHeight()/1.5));
                 setLocationRelativeTo(null);
-                executeJavaScript("reloadApp();");
+                reload();
                 try {
                     DiscordRichPresence.stopRPC();
                 } catch (Exception e) {

@@ -2,7 +2,6 @@ package com.zyneonstudios.apex.nexapp.main;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import com.starxg.keytar.Keytar;
 import com.zyneonstudios.apex.nexapp.Main;
 import com.zyneonstudios.apex.nexapp.downloads.DownloadManager;
 import com.zyneonstudios.apex.nexapp.frame.AppFrame;
@@ -25,7 +24,6 @@ import com.zyneonstudios.apex.nexapp.web.RootController;
 import com.zyneonstudios.nexus.desktop.frame.web.NexusWebSetup;
 import com.zyneonstudios.nexus.index.ReadableZyndex;
 import com.zyneonstudios.nexus.utilities.file.FileActions;
-import com.zyneonstudios.nexus.utilities.file.FileExtractor;
 import com.zyneonstudios.nexus.utilities.storage.JsonStorage;
 import com.zyneonstudios.nexus.utilities.system.OperatingSystem;
 import fr.theshark34.openlauncherlib.minecraft.AuthInfos;
@@ -53,7 +51,7 @@ import java.util.stream.Stream;
 public class NEXApplication {
 
     private static final Logger log = LoggerFactory.getLogger(NEXApplication.class);
-    private ReadableZyndex NEX = null;
+    private volatile ReadableZyndex NEX = null;
     private final LocalInstanceManager instanceManager;
     private final OperatingSystem.Type operatingSystem;
 
@@ -61,7 +59,7 @@ public class NEXApplication {
     private final Gson fastGson = new GsonBuilder().create();
 
     //Authentication
-    private static AuthInfos authInfos = null;
+    private static volatile AuthInfos authInfos = null;
 
     //Download management
     private final DownloadManager downloadManager;
@@ -120,7 +118,7 @@ public class NEXApplication {
         getLogger().log("Checking for online ui...");
         this.onlineUI = uiPath != null && uiPath.equals("online");
         if (!onlineUI) {
-            this.uiPath = (uiPath != null) ? uiPath : workingDirFile.getAbsolutePath() + "/temp/ui";
+            this.uiPath = uiPath;
         }
 
         getLogger().log("Preparing temp folder...");
@@ -207,6 +205,16 @@ public class NEXApplication {
 
         settings.ensure("settings.minecraft.envArgs",new ArrayList<>());
         localSettings.setDefaultMinecraftEnvArgs((ArrayList<String>)settings.get("settings.minecraft.envArgs"));
+        settings.ensure("settings.minecraft.javaVersion", "auto");
+        localSettings.setDefaultMinecraftJavaVersion(settings.getString("settings.minecraft.javaVersion"));
+
+        if (settings.has("settings.minecraft.environment") && settings.get("settings.minecraft.environment") instanceof Map<?, ?> savedEnvironment) {
+            Map<String, String> environment = new LinkedHashMap<>();
+            savedEnvironment.forEach((key, value) -> {
+                if (key instanceof String name && value instanceof String text) environment.put(name, text);
+            });
+            localSettings.setDefaultMinecraftEnvironment(environment);
+        }
 
         settings.ensure("settings.minecraft.preLaunchCommands",new ArrayList<>());
         localSettings.setDefaultMinecraftPreLaunchCommands((ArrayList<String>)settings.get("settings.minecraft.preLaunchCommands"));
@@ -222,19 +230,11 @@ public class NEXApplication {
         }
 
         instanceManager = new LocalInstanceManager(new JsonStorage(workingDirFile.getAbsolutePath() + "/data/instances.json"));
-        CurseForgeCategories.init();
+        if (usesCustomUi()) CompletableFuture.runAsync(CurseForgeCategories::init);
 
         CompletableFuture.runAsync(()->{
             getLogger().log("Checking if user is logged in...");
-            MicrosoftAuthenticator.init();
-            try {
-                if(Keytar.getInstance().getPassword("ZNA||00||00","0")!=null) {
-                    MicrosoftAuthenticator.refresh(new String(Base64.getDecoder().decode(Keytar.getInstance().getPassword("ZNA||01||00",Keytar.getInstance().getPassword("ZNA||00||00","0")+"_0"))),true);
-                }
-
-            } catch (Exception e) {
-                NEXApplication.getLogger().printErr("NEX","AUTHENTICATION","Couldn't initialize key management. Account credentials won't be saved. You'll have to login everytime you restart the application.",e.getMessage(), e.getStackTrace(), "If you're on Linux try to install libsecret.");
-            }
+            MicrosoftAuthenticator.restoreSession();
         });
 
         CompletableFuture.runAsync(()->{
@@ -276,17 +276,6 @@ public class NEXApplication {
         }
         if (temp.mkdirs()) {
             temp.deleteOnExit();
-            try {
-                FileExtractor.extractResourceFile("html.zip", workingDir + "/temp/ui.zip", Main.class);
-                File uiZip = new File(workingDir + "/temp/ui.zip");
-                FileExtractor.unzipFile(uiZip.getAbsolutePath(), workingDir + "/temp/ui/");
-                if (!uiZip.delete()) {
-                    uiZip.deleteOnExit();
-                }
-            } catch (Exception e) {
-                getLogger().err("Error while extracting UI: " + e.getMessage());
-                stop(1);
-            }
         } else {
             getLogger().err("Couldn't create temp folder.");
             stop(1);
@@ -313,44 +302,13 @@ public class NEXApplication {
         webSetup.getWebClient().addLoadHandler(new CefLoadHandlerAdapter() {
             @Override
             public void onLoadStart(CefBrowser browser, CefFrame frame, CefRequest.TransitionType transitionType) {
-                if(!RootController.isAllowedRequest(browser.getURL())) {
-                    if(NEXApplication.getInstance().isOnlineUI()) {
-                        browser.loadURL(NEXApplication.getInstance().getBaseUrl()+"?page=error601&url="+browser.getURL());
-                    } else {
-                        browser.loadURL(NEXApplication.getInstance().getBaseUrl()+"601?url="+browser.getURL());
-                    }
-                }
-            }
-
-            @Override
-            public void onLoadingStateChange(CefBrowser browser, boolean isLoading, boolean canGoBack, boolean canGoForward) {
-                if(!RootController.isAllowedRequest(browser.getURL())) {
-                    if(NEXApplication.getInstance().isOnlineUI()) {
-                        browser.loadURL(NEXApplication.getInstance().getBaseUrl()+"?page=error601&url="+browser.getURL());
-                    } else {
-                        browser.loadURL(NEXApplication.getInstance().getBaseUrl()+"601?url="+browser.getURL());
-                    }
-                }
-                if(applicationFrame!=null) {
-                    applicationFrame.executeJavaScript("version = \""+getVersion()+"\";");
-                    applicationFrame.executeJavaScript("document.getElementById('nexapp-titlebar').classList.add('hidden');");
-                    applicationFrame.executeJavaScript("document.getElementById('nexapp-content').classList.remove('rounded-tl-2xl'); document.getElementById('nexapp-content').classList.remove('border-t'); document.getElementById('nexapp-content').classList.remove('border-l');");
+                if (!RootController.isAllowedRequest(browser.getURL())) {
+                    String target = java.net.URLEncoder.encode(browser.getURL(), java.nio.charset.StandardCharsets.UTF_8);
+                    browser.loadURL(getBaseUrl() + (onlineUI ? "?page=error601&url=" : "601?url=") + target);
                 }
             }
         });
-        webSetup.getWebClient().addLoadHandler(new CefLoadHandlerAdapter() {
-            @Override
-            public void onLoadEnd(CefBrowser browser, CefFrame frame, int httpStatusCode) {
-                if(applicationFrame!=null) {
-                    applicationFrame.executeJavaScript("version = \""+getVersion()+"\";");
-                    applicationFrame.executeJavaScript("document.getElementById('nexapp-titlebar').classList.add('hidden');");
-                    applicationFrame.executeJavaScript("document.getElementById('nexapp-content').classList.remove('rounded-tl-2xl'); document.getElementById('nexapp-content').classList.remove('border-t'); document.getElementById('nexapp-content').classList.remove('border-l');");
-                }
-            }
-        });
-
-        // Setup page load listener
-        eventHandler.addPageLoadedEvent(new PageLoadListener());
+        if (usesCustomUi()) eventHandler.addPageLoadedEvent(new PageLoadListener());
     }
 
     /**
@@ -410,6 +368,7 @@ public class NEXApplication {
 
     private boolean launchFallbackFrame(String url) {
         try {
+            if (webSetup == null) setupWebEnvironment(getWorkingDir());
             applicationFrame = new LegacyAppFrame(webSetup, url, true);
             applicationFrame.setVisible(true);
             Runtime.getRuntime().addShutdownHook(new Thread(() -> CefApp.getInstance().dispose()));
@@ -647,6 +606,8 @@ public class NEXApplication {
      *
      * @return True if using online UI, false otherwise.
      */
+    public boolean usesCustomUi() { return onlineUI || uiPath != null; }
+
     public boolean isOnlineUI() {
         return onlineUI;
     }

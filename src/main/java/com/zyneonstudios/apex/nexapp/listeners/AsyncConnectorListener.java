@@ -1,17 +1,12 @@
 package com.zyneonstudios.apex.nexapp.listeners;
 
 import com.google.gson.JsonElement;
+import com.zyneonstudios.apex.nexapp.launchprocess.InstanceLaunchService;
 import com.google.gson.JsonObject;
 import com.starxg.keytar.Keytar;
 import com.zyneonstudios.apex.nexapp.Main;
 import com.zyneonstudios.apex.nexapp.events.PageLoadedEvent;
-import com.zyneonstudios.apex.nexapp.launchprocess.MinecraftLauncherHook;
-import com.zyneonstudios.apex.nexapp.launchprocess.MinecraftVersionUtils;
-import com.zyneonstudios.apex.nexapp.launchprocess.modloaders.fabric.FabricLauncher;
 import com.zyneonstudios.apex.nexapp.launchprocess.modloaders.forge.ForgeLauncher;
-import com.zyneonstudios.apex.nexapp.launchprocess.modloaders.neoforge.NeoForgeLauncher;
-import com.zyneonstudios.apex.nexapp.launchprocess.modloaders.quilt.QuiltLauncher;
-import com.zyneonstudios.apex.nexapp.launchprocess.vanilla.VanillaLauncher;
 import com.zyneonstudios.apex.nexapp.main.NEXApplication;
 import com.zyneonstudios.apex.nexapp.search.CombinedSearch;
 import com.zyneonstudios.apex.nexapp.search.curseforge.CurseForgeIntegration;
@@ -26,7 +21,6 @@ import com.zyneonstudios.apex.nexapp.utilities.*;
 import com.zyneonstudios.nexus.instance.ReadableZynstance;
 import com.zyneonstudios.nexus.instance.Zynstance;
 import com.zyneonstudios.nexus.instance.ZynstanceBuilder;
-import com.zyneonstudios.nexus.utilities.file.FileActions;
 import com.zyneonstudios.verget.Verget;
 import com.zyneonstudios.verget.minecraft.MinecraftVerget;
 import jnafilechooser.api.JnaFileChooser;
@@ -379,14 +373,11 @@ public class AsyncConnectorListener {
                     }
                 }
             } else if(s.startsWith("installJava.")) {
-                s = s.replaceFirst("installJava.","");
-                switch (s) {
-                    case "8" -> {if(new File(NEXApplication.getInstance().getLocalSettings().getJava8Path()).exists()) { FileActions.deleteFolder(new File(NEXApplication.getInstance().getLocalSettings().getJava8Path())); }}
-                    case "17" -> {if(new File(NEXApplication.getInstance().getLocalSettings().getJava17Path()).exists()) { FileActions.deleteFolder(new File(NEXApplication.getInstance().getLocalSettings().getJava17Path())); }}
-                    case "21" -> {if(new File(NEXApplication.getInstance().getLocalSettings().getJava21Path()).exists()) { FileActions.deleteFolder(new File(NEXApplication.getInstance().getLocalSettings().getJava21Path())); }}
-                    case "25" -> {if(new File(NEXApplication.getInstance().getLocalSettings().getJava25Path()).exists()) { FileActions.deleteFolder(new File(NEXApplication.getInstance().getLocalSettings().getJava25Path())); }}
+                String version = s.substring("installJava.".length());
+                if (java.util.Set.of("8", "17", "21", "25").contains(version)) {
+                    JavaUtilities.installJava(version, "default");
+                    resolveMessage("settings.init.java");
                 }
-                JavaUtilities.installJava(s,"default");
             } else if(s.startsWith("reset.")) {
                 s = s.replace("reset.", "");
                 if(s.startsWith("javaPath.")) {
@@ -763,135 +754,12 @@ public class AsyncConnectorListener {
 
                 NEXApplication.getInstance().getLocalSettings().setLastInstanceId(showId);
             } else if(s.startsWith("start.")) {
-                String id = s.replace("start.", "");
-                LocalInstance lI = NEXApplication.getInstance().getInstanceManager().getInstance(id);
-                ZyndexIntegration.update(lI);
-                NEXApplication.getInstance().getInstanceManager().reload();
-                lI = null; System.gc();
-                lI = NEXApplication.getInstance().getInstanceManager().getInstance(id);
-                NEXApplication.getInstance().getApplicationFrame().executeJavaScript("connector('library.showInstance."+id+"');");
-                ReadableZynstance instance = NEXApplication.getInstance().getInstanceManager().getInstance(id).getInstance();
-                if(instance != null) {
-                    String mc = instance.getMinecraftVersion();
-                    String modloaderVersion;
-                    if(instance.getModloader().equalsIgnoreCase("fabric")) {
-                        modloaderVersion = instance.getFabricVersion();
-                        MinecraftVersionUtils.Type type = MinecraftVersionUtils.getType(instance.getMinecraftVersion());
-                        String pathString = NEXApplication.getInstance().getInstanceManager().getInstance(id).getPath();
-                        Path path = Path.of(pathString);
-                        if(type!=null) {
-                            JavaUtilities.setJava(type);
-                        }
-                        FabricLauncher launcher = NEXApplication.getInstance().getFabricLauncher(pathString);
-                        launcher.withMinecraftVersion(mc);
-                        launcher.withModloaderVersion(modloaderVersion);
-                        launcher.withPreLaunchHook(MinecraftLauncherHook.getInstancePreLaunchHook(launcher,lI));
-                        launcher.withPostLaunchHook(MinecraftLauncherHook.getInstancePostLaunchHook(launcher,lI));
-                        launcher.withPostCloseHook(MinecraftLauncherHook.getInstanceGameCloseHook(launcher,lI));
-
-                        if(lI.isFullscreen()) {
-                            launcher.withArgs("--fullscreen");
-                        }
-                        launcher.withEnvArgs("--width",lI.getWidth()+"","--height",lI.getHeight()+"");
-                        launcher.withMinMemory(NEXApplication.getInstance().getLocalSettings().getDefaultMinecraftMemory());
-                        launcher.withMaxMemory(NEXApplication.getInstance().getLocalSettings().getDefaultMinecraftMemory());
-
-                        launcher.launch();
-                        NEXApplication.getInstance().getInstanceManager().addRunningInstance(launcher.getGameProcess(), id);
-                    } else if(instance.getModloader().equalsIgnoreCase("forge")||instance.getForgeVersion()!=null) {
-                        modloaderVersion = instance.getForgeVersion();
-                        MinecraftVersionUtils.Type type = MinecraftVersionUtils.getType(instance.getMinecraftVersion());
-                        String pathString = NEXApplication.getInstance().getInstanceManager().getInstance(id).getPath();
-                        Path path = Path.of(pathString);
-                        if(type!=null) {
-                            JavaUtilities.setJava(type);
-                        }
-                        ForgeLauncher launcher = NEXApplication.getInstance().getForgeLauncher(pathString);
-                        launcher.withMinecraftVersion(mc);
-                        launcher.withModloaderVersion(modloaderVersion);
-                        launcher.withPreLaunchHook(MinecraftLauncherHook.getInstancePreLaunchHook(launcher,lI));
-                        launcher.withPostLaunchHook(MinecraftLauncherHook.getInstancePostLaunchHook(launcher,lI));
-                        launcher.withPostCloseHook(MinecraftLauncherHook.getInstanceGameCloseHook(launcher,lI));
-
-                        if(lI.isFullscreen()) {
-                            launcher.withArgs("--fullscreen");
-                        }
-                        launcher.withEnvArgs("--width",lI.getWidth()+"","--height",lI.getHeight()+"");
-                        launcher.withMinMemory(NEXApplication.getInstance().getLocalSettings().getDefaultMinecraftMemory());
-                        launcher.withMaxMemory(NEXApplication.getInstance().getLocalSettings().getDefaultMinecraftMemory());
-
-                        launcher.launch();
-                        NEXApplication.getInstance().getInstanceManager().addRunningInstance(launcher.getGameProcess(), id);
-                    } else if(instance.getModloader().equalsIgnoreCase("neoforge")) {
-                        modloaderVersion = instance.getNeoForgeVersion();
-                        MinecraftVersionUtils.Type type = MinecraftVersionUtils.getType(instance.getMinecraftVersion());
-                        String pathString = NEXApplication.getInstance().getInstanceManager().getInstance(id).getPath();
-                        Path path = Path.of(pathString);
-                        if(type!=null) {
-                            JavaUtilities.setJava(type);
-                        }
-                        NeoForgeLauncher launcher = NEXApplication.getInstance().getNeoForgeLauncher(pathString);
-                        launcher.withMinecraftVersion(mc);
-                        launcher.withModloaderVersion(modloaderVersion);
-                        launcher.withPreLaunchHook(MinecraftLauncherHook.getInstancePreLaunchHook(launcher,lI));
-                        launcher.withPostLaunchHook(MinecraftLauncherHook.getInstancePostLaunchHook(launcher,lI));
-                        launcher.withPostCloseHook(MinecraftLauncherHook.getInstanceGameCloseHook(launcher,lI));
-
-                        if(lI.isFullscreen()) {
-                            launcher.withArgs("--fullscreen");
-                        }
-                        launcher.withEnvArgs("--width",lI.getWidth()+"","--height",lI.getHeight()+"");
-                        launcher.withMinMemory(NEXApplication.getInstance().getLocalSettings().getDefaultMinecraftMemory());
-                        launcher.withMaxMemory(NEXApplication.getInstance().getLocalSettings().getDefaultMinecraftMemory());
-
-                        launcher.launch();
-                        NEXApplication.getInstance().getInstanceManager().addRunningInstance(launcher.getGameProcess(), id);
-                    } else if(instance.getModloader().equalsIgnoreCase("quilt")) {
-                        modloaderVersion = instance.getQuiltVersion();
-                        MinecraftVersionUtils.Type type = MinecraftVersionUtils.getType(instance.getMinecraftVersion());
-                        String pathString = NEXApplication.getInstance().getInstanceManager().getInstance(id).getPath();
-                        Path path = Path.of(pathString);
-                        if(type!=null) {
-                            JavaUtilities.setJava(type);
-                        }
-                        QuiltLauncher launcher = NEXApplication.getInstance().getQuiltLauncher(pathString);
-                        launcher.withMinecraftVersion(mc);
-                        launcher.withModloaderVersion(modloaderVersion);
-                        launcher.withPreLaunchHook(MinecraftLauncherHook.getInstancePreLaunchHook(launcher,lI));
-                        launcher.withPostLaunchHook(MinecraftLauncherHook.getInstancePostLaunchHook(launcher,lI));
-                        launcher.withPostCloseHook(MinecraftLauncherHook.getInstanceGameCloseHook(launcher,lI));
-
-                        if(lI.isFullscreen()) {
-                            launcher.withArgs("--fullscreen");
-                        }
-                        launcher.withEnvArgs("--width",lI.getWidth()+"","--height",lI.getHeight()+"");
-                        launcher.withMinMemory(NEXApplication.getInstance().getLocalSettings().getDefaultMinecraftMemory());
-                        launcher.withMaxMemory(NEXApplication.getInstance().getLocalSettings().getDefaultMinecraftMemory());
-
-                        launcher.launch();
-                        NEXApplication.getInstance().getInstanceManager().addRunningInstance(launcher.getGameProcess(), id);
-                    } else {
-                        MinecraftVersionUtils.Type type = MinecraftVersionUtils.getType(instance.getMinecraftVersion());
-                        String pathString = NEXApplication.getInstance().getInstanceManager().getInstance(id).getPath();
-                        Path path = Path.of(pathString);
-                        if(type!=null) {
-                            JavaUtilities.setJava(type);
-                        }
-                        VanillaLauncher launcher = NEXApplication.getInstance().getVanillaLauncher(pathString);
-                        launcher.withMinecraftVersion(mc);
-                        launcher.withPreLaunchHook(MinecraftLauncherHook.getInstancePreLaunchHook(launcher,lI));
-                        launcher.withPostLaunchHook(MinecraftLauncherHook.getInstancePostLaunchHook(launcher,lI));
-                        launcher.withPostCloseHook(MinecraftLauncherHook.getInstanceGameCloseHook(launcher,lI));
-
-                        if(lI.isFullscreen()) {
-                            launcher.withArgs("--fullscreen");
-                        }
-                        launcher.withEnvArgs("--width",lI.getWidth()+"","--height",lI.getHeight()+"");
-                        launcher.withMinMemory(NEXApplication.getInstance().getLocalSettings().getDefaultMinecraftMemory());
-                        launcher.withMaxMemory(NEXApplication.getInstance().getLocalSettings().getDefaultMinecraftMemory());
-
-                        launcher.launch();
-                        NEXApplication.getInstance().getInstanceManager().addRunningInstance(launcher.getGameProcess(), id);
+                LocalInstance instance = NEXApplication.getInstance().getInstanceManager().getInstance(s.substring("start.".length()));
+                if (instance != null) {
+                    try {
+                        InstanceLaunchService.start(instance);
+                    } catch (IllegalStateException e) {
+                        NEXApplication.getLogger().err(e.getMessage());
                     }
                 }
             } else if(s.startsWith("delete.")) {

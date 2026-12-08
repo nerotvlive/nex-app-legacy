@@ -1,6 +1,8 @@
 package com.zyneonstudios.apex.nexapp.search.zyndex.local;
 
 import com.google.gson.JsonArray;
+import com.zyneonstudios.apex.nexapp.utilities.JavaUtilities;
+import com.zyneonstudios.apex.nexapp.launchprocess.MinecraftVersionUtils;
 import com.google.gson.JsonObject;
 import com.zyneonstudios.nexus.instance.Zynstance;
 import com.zyneonstudios.nexus.utilities.storage.JsonStorage;
@@ -21,15 +23,17 @@ public class LocalInstance {
     private final HashMap<String, LocalInstanceContent> contentsMap = new HashMap<>();
     private final HashMap<String, LocalInstanceContent> contentsMapByPath = new HashMap<>();
 
-    private boolean fullscreen = NEXApplication.getInstance().getLocalSettings().getDefaultMinecraftFullscreen();
-    private int width = NEXApplication.getInstance().getLocalSettings().getDefaultMinecraftWindowWidth();
-    private int height = NEXApplication.getInstance().getLocalSettings().getDefaultMinecraftWindowHeight();
-    private int memory = NEXApplication.getInstance().getLocalSettings().getDefaultMinecraftMemory();
-    private ArrayList<String> jvmArgs = NEXApplication.getInstance().getLocalSettings().getDefaultMinecraftJVMArgs();
-    private ArrayList<String> envArgs = NEXApplication.getInstance().getLocalSettings().getDefaultMinecraftEnvArgs();
-    private ArrayList<String> preLaunchHook = NEXApplication.getInstance().getLocalSettings().getDefaultMinecraftPreLaunchCommands();
-    private ArrayList<String> onLaunchHook = NEXApplication.getInstance().getLocalSettings().getDefaultMinecraftOnLaunchCommands();
-    private ArrayList<String> onExitHook = NEXApplication.getInstance().getLocalSettings().getDefaultMinecraftOnExitCommands();
+    private boolean fullscreen;
+    private int width;
+    private int height;
+    private int memory;
+    private ArrayList<String> jvmArgs;
+    private ArrayList<String> envArgs;
+    private ArrayList<String> preLaunchHook;
+    private ArrayList<String> onLaunchHook;
+    private ArrayList<String> onExitHook;
+    private Map<String, String> environment;
+    private String javaVersion;
     private String about = null;
 
 
@@ -44,14 +48,34 @@ public class LocalInstance {
         if(!instanceFile.exists()) {
             throw new IllegalArgumentException("Instance file does not exist: " + path);
         }
-        this.instance = new Zynstance(instanceFile);
-        this.path = path.replace("\\","/");
+        try {
+            // Keep short Windows paths and their long form on the same instance key.
+            instanceFile = instanceFile.toPath().toRealPath().toFile();
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException("Cannot resolve instance manifest " + path, e);
+        }
+        this.instance = new Zynstance(new InstanceJsonStorage(instanceFile));
+        this.path = instanceFile.getPath().replace('\\', '/');
         reloadSettings();
         reloadContents();
     }
 
     public void reloadSettings() {
-        this.settings = new JsonStorage(this.path.replace("zyneonInstance.json","zyneonSettings.json"));
+        this.settings = new InstanceJsonStorage(new File(getPath(), "zyneonSettings.json"));
+        var defaults = NEXApplication.getInstance().getLocalSettings();
+        fullscreen = defaults.getDefaultMinecraftFullscreen();
+        width = defaults.getDefaultMinecraftWindowWidth();
+        height = defaults.getDefaultMinecraftWindowHeight();
+        memory = defaults.getDefaultMinecraftMemory();
+        jvmArgs = defaults.getDefaultMinecraftJVMArgs();
+        envArgs = defaults.getDefaultMinecraftEnvArgs();
+        preLaunchHook = defaults.getDefaultMinecraftPreLaunchCommands();
+        onLaunchHook = defaults.getDefaultMinecraftOnLaunchCommands();
+        onExitHook = defaults.getDefaultMinecraftOnExitCommands();
+        javaVersion = settings.getString("settings.javaVersion");
+        environment = settings.has("settings.environment")
+                ? Map.copyOf((Map<String, String>) settings.get("settings.environment"))
+                : defaults.getDefaultMinecraftEnvironment();
         if (settings.has("settings.fullscreen")) {
             this.fullscreen = settings.getBool("settings.fullscreen");
         }
@@ -83,8 +107,10 @@ public class LocalInstance {
 
     public void reloadContents() {
         reloadAbout();
-        String baseDir = this.path.replace("zyneonInstance.json", "");
-        this.contents = new JsonStorage(baseDir + "zyneonContents.json");
+        contentsMap.clear();
+        contentsMapByPath.clear();
+        String baseDir = getPath();
+        this.contents = new InstanceJsonStorage(new File(baseDir, "zyneonContents.json"));
         this.contents.ensure("contents", new JsonArray());
         Map<String, JsonObject> metaCache = new HashMap<>();
         if (this.contents.has("contents")) {
@@ -131,7 +157,47 @@ public class LocalInstance {
     }
 
     public String getPath() {
-        return path.replace("zyneonInstance.json","").replace("\\","/");
+        return new File(path).getAbsoluteFile().getParent().replace('\\', '/') + "/";
+    }
+
+    /** Stable handle for two local copies of the same pack with identical manifest ids. */
+    public String getKey() {
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(getPath().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    public static void moveFile(java.nio.file.Path source, java.nio.file.Path target) throws java.io.IOException {
+        for (int attempt = 0; ; attempt++) {
+            try {
+                Files.move(source, target);
+                return;
+            } catch (java.nio.file.FileSystemException e) {
+                if (File.separatorChar != '\\' || attempt >= 4
+                        || e instanceof java.nio.file.NoSuchFileException
+                        || e instanceof java.nio.file.FileAlreadyExistsException) throw e;
+                // Legacy manifest readers rely on the JVM cleaner to release Windows file handles.
+                if (attempt == 0) System.gc();
+                try {
+                    Thread.sleep(100L << attempt);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw e;
+                }
+            }
+        }
+    }
+
+    public String getJavaSelection() {
+        return javaVersion == null ? NEXApplication.getInstance().getLocalSettings().getDefaultMinecraftJavaVersion() : javaVersion;
+    }
+
+    public String getJavaVersion() {
+        String selection = getJavaSelection();
+        return "auto".equals(selection)
+                ? JavaUtilities.defaultMajor(MinecraftVersionUtils.getType(instance.getMinecraftVersion())) : selection;
+    }
+
+    public Map<String, String> getEnvironment() {
+        return environment;
     }
 
     public boolean isFullscreen() {
@@ -180,7 +246,7 @@ public class LocalInstance {
 
     public void setFullscreen(boolean fullscreen) {
         this.fullscreen = fullscreen;
-        settings.set("settings.fullscreen", true);
+        settings.set("settings.fullscreen", fullscreen);
     }
 
     public void setWidth(int width) {
@@ -252,7 +318,7 @@ public class LocalInstance {
 
     public void reloadAbout() {
         resetAbout();
-        String baseDir = this.path.replace("zyneonInstance.json", "");
+        String baseDir = getPath();
         File about = new File(baseDir + "zyneonAbout.md");
         if(about.exists()) {
             try {

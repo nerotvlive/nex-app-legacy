@@ -1,10 +1,8 @@
 package com.zyneonstudios.apex.nexapp.launchprocess.modloaders.fabric;
 
 import com.zyneonstudios.apex.nexapp.Main;
-import com.zyneonstudios.apex.nexapp.launchprocess.MinecraftVersionUtils;
 import com.zyneonstudios.apex.nexapp.launchprocess.modloaders.ModloaderLauncher;
 import com.zyneonstudios.apex.nexapp.launchprocess.vanilla.VanillaLauncher;
-import com.zyneonstudios.apex.nexapp.utilities.JavaUtilities;
 import com.zyneonstudios.nexus.utilities.system.OperatingSystem;
 import fr.flowarg.openlauncherlib.NoFramework;
 import fr.theshark34.openlauncherlib.minecraft.AuthInfos;
@@ -84,7 +82,7 @@ public class FabricLauncher extends VanillaLauncher implements ModloaderLauncher
                         }
                     }
                 }
-                JavaUtilities.setJava(MinecraftVersionUtils.getType(getMinecraftVersion()));
+                prepareGameProcess();
                 try {
                     this.gameProcess = getFramework().launch(getMinecraftVersion(), modloaderVersion, NoFramework.ModLoader.FABRIC);
                     getPostLaunchHook().run();

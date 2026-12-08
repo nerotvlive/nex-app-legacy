@@ -73,7 +73,7 @@ public class  Main {
      *
      * @param args Command-line arguments passed to the application.
      */
-    static void main(String[] args) {
+    public static void main(String[] args) {
         System.setProperty("java.awt.headless", "false");
         logger.setName("NEX", true);
         NexusDesktop.init();
@@ -179,7 +179,7 @@ public class  Main {
                         logger.log("  -h, --help: This help message.");
                         logger.log("  -o, --online: Enables the connection to the online UI. Caution: This may cause problems with some modules.");
                         logger.log("  -p <path>, --path <path>: Lets you select the run folder.");
-                        logger.log("  -u <path>, --ui <path>: Lets you select the folder where the user interface should be unpacked.");
+                        logger.log("  -u <path>, --ui <path>: Serve a custom UI directory instead of the bundled web app.");
                         logger.log("  -a <url>, --address <url>, --url <url>: Lets you select the address of the UI.");
                         logger.log("  -fF, --fallbackFrame: Uses the legacy frame. (configurable in settings file)");
                         System.exit(0);

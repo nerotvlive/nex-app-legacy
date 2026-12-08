@@ -9,35 +9,29 @@ import org.apache.commons.io.FileUtils;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Properties;
+import java.util.UUID;
 
 public class JavaUtilities {
 
     public static String getJavaVersion(String javaPath) {
-        try {
-            ProcessBuilder processBuilder = new ProcessBuilder(javaPath + File.separator + "bin" + File.separator + "java", "-version");
-            processBuilder.redirectErrorStream(true);
-            Process process = processBuilder.start();
-            java.io.BufferedReader reader = new java.io.BufferedReader(new java.io.InputStreamReader(process.getInputStream()));
-            String line;
-            while ((line = reader.readLine()) != null) {
-                if (line.contains("version")) {
-                    if (line.contains("\"")) {
-                        String version = line.split("\"")[1];
-                        if (version.startsWith("1.")) {
-                            return version.split("\\.")[1];
-                        } else {
-                            return version.split("\\.")[0];
-                        }
-                    }
-                }
-            }
-            process.waitFor();
-        } catch (IOException | InterruptedException ignore) {}
-        return null;
+        Path home = Path.of(javaPath);
+        if (!Files.isRegularFile(home.resolve("bin/java")) && !Files.isRegularFile(home.resolve("bin/java.exe"))) return null;
+        try (var reader = Files.newBufferedReader(home.resolve("release"))) {
+            Properties release = new Properties();
+            release.load(reader);
+            String version = release.getProperty("JAVA_VERSION", "").replace("\"", "");
+            if (version.startsWith("1.")) version = version.substring(2);
+            var major = java.util.regex.Pattern.compile("^([0-9]+)").matcher(version);
+            return major.find() ? major.group(1) : null;
+        } catch (IOException e) {
+            return null;
+        }
     }
 
-    public static boolean installJava(String version, String path) {
+    public static synchronized boolean installJava(String version, String path) {
         File tempFolder = new File(NEXApplication.getInstance().getWorkingPath()+"/temp/");
         AzulJavaDownloader downloader = new AzulJavaDownloader();
 
@@ -72,71 +66,59 @@ public class JavaUtilities {
                 }
             }
 
-            if(!path.equals("default")) {
-                File dest = new File(path);
-                if(dest.exists()) {
-                    FileUtils.deleteDirectory(dest);
-                }
-                FileUtils.moveDirectory(javaPath.toFile(), dest);
-                fixPermissions(path);
+            if (!version.equals(getJavaVersion(javaPath.toString()))) return false;
+            Path dest = Path.of(path).toAbsolutePath().normalize();
+            Path managed = Path.of(NEXApplication.getInstance().getWorkingPath(), "libs", "java-" + version).normalize();
+            if (Files.exists(dest) && (!dest.equals(managed) || Files.isSymbolicLink(dest))) return false;
+            Files.createDirectories(dest.getParent());
+            fixPermissions(javaPath.toString());
+            Path backup = null;
+            if (Files.exists(dest)) {
+                backup = dest.resolveSibling(dest.getFileName() + ".previous-" + UUID.randomUUID());
+                Files.move(dest, backup);
             }
-
-            NEXApplication.getInstance().getApplicationFrame().executeJavaScript("connector('settings.init.java');");
-            System.gc();
+            try {
+                FileUtils.moveDirectory(javaPath.toFile(), dest.toFile());
+            } catch (IOException e) {
+                if (backup != null && !Files.exists(dest)) Files.move(backup, dest);
+                throw e;
+            }
+            if (backup != null) FileUtils.deleteQuietly(backup.toFile());
             return true;
         } catch (Exception e) {
             NEXApplication.getLogger().printErr("NEX","JAVA INSTALLER","Couldn't install Java "+version+"!",e.getMessage(), e.getStackTrace());
         }
-        System.gc();
         return false;
     }
 
+    public static String defaultMajor(MinecraftVersionUtils.Type type) {
+        return switch (type) {
+            case VERY_OLD -> "8";
+            case OLD -> "17";
+            case SEMI_NEW -> "21";
+            case NEW -> "25";
+        };
+    }
+
     public static void setJava(MinecraftVersionUtils.Type type) {
-        try {
-            NEXApplication.getLogger().log("Detected Minecraft version type " + type + "!");
-            String javaHome = System.getProperty("java.home");
-            if (type.equals(MinecraftVersionUtils.Type.VERY_OLD)) {
-                JavaUtil.setJavaCommand(null);
-                String java = NEXApplication.getInstance().getLocalSettings().getJava8Path();
-                if (!new File(java).exists()) {
-                    NEXApplication.getLogger().log("Couldn't find compatible Java Runtime Environment! Starting download of Java 8...");
-                    installJava("8", java);
-                }
-                javaHome = java;
-            } else if (type.equals(MinecraftVersionUtils.Type.OLD)) {
-                JavaUtil.setJavaCommand(null);
-                String java = NEXApplication.getInstance().getLocalSettings().getJava17Path();
-                if (!new File(java).exists()) {
-                    NEXApplication.getLogger().log("Couldn't find compatible Java Runtime Environment! Starting download of Java 17...");
-                    installJava("17", java);
-                }
-                javaHome = java;
-            } else if (type.equals(MinecraftVersionUtils.Type.SEMI_NEW)) {
-                JavaUtil.setJavaCommand(null);
-                String java = NEXApplication.getInstance().getLocalSettings().getJava21Path();
-                if (!new File(java).exists()) {
-                    NEXApplication.getLogger().log("Couldn't find compatible Java Runtime Environment! Starting download of Java 21...");
-                    installJava("21", java);
-                }
-                javaHome = java;
-            } else if (type.equals(MinecraftVersionUtils.Type.NEW)) {
-                JavaUtil.setJavaCommand(null);
-                String java = NEXApplication.getInstance().getLocalSettings().getJava25Path();
-                if (!new File(java).exists()) {
-                    NEXApplication.getLogger().log("Couldn't find compatible Java Runtime Environment! Starting download of Java 25...");
-                    installJava("25", java);
-                }
-                javaHome = java;
-            }
-            javaHome = javaHome.replace("\\", "/");
-            if (!javaHome.endsWith("/")) {
-                javaHome += "/";
-            }
-            System.setProperty("java.home", javaHome);
-            NEXApplication.getLogger().log("Set Java Home to: " + javaHome);
-        } catch (Exception e) {
-            NEXApplication.getLogger().err("Couldn't set java version: " + e.getMessage());
+        setJava(defaultMajor(type));
+    }
+
+    public static void setJava(String major) {
+        var settings = NEXApplication.getInstance().getLocalSettings();
+        String home = switch (major) {
+            case "8" -> settings.getJava8Path();
+            case "17" -> settings.getJava17Path();
+            case "21" -> settings.getJava21Path();
+            case "25" -> settings.getJava25Path();
+            default -> throw new IllegalArgumentException("Unsupported Java runtime: " + major);
+        };
+        boolean windows = OperatingSystem.getType() == OperatingSystem.Type.Windows;
+        Path executable = Path.of(home, "bin", windows ? "java.exe" : "java").toAbsolutePath();
+        if (!Files.isRegularFile(executable) && !installJava(major, home)) {
+            throw new IllegalStateException("Could not install Java " + major + ". Check the runtime path in Settings.");
         }
+        JavaUtil.setJavaCommand(executable.toString());
     }
 
     private static void fixPermissions(String path) {
